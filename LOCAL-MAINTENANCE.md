@@ -41,3 +41,35 @@ git push --force-with-lease origin my-patched
    sha256sum seedswap/seedswap.nro
    ```
 6. 差异长期变大时不要继续堆 rebase：转为跟随上游 release tag 做 merge，并把私有改动尽量做成配置开关/旁路，避开 `nup_stream.c`、`home.c`、`home_prebuild.c` 等高冲突核心文件。
+
+## 提交新 PR 的流程
+
+**铁律：从 `main` 开分支，绝不从 `my-patched` 开。** 否则未合并的 PR #87/#90/#95 补丁会全部混进新 PR 的 diff。
+
+```bash
+# 1. 先同步干净基线
+git fetch upstream
+git checkout main
+git merge --ff-only upstream/main
+git push origin main
+
+# 2. 从 main 开单一职责的 PR 分支
+git checkout -b fix/<short-name> main
+# 只做这一个修复，每个 commit 单一职责；不要带 local: 自用 commit
+
+# 3. 回填 CI 校验和（Git Bash 下需 MSYS_NO_PATHCONV=1）
+MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD/seedswap:/work" -w /work ounce-devkit make
+sha256sum seedswap/seedswap.nro      # 将结果写入 SHA256SUMS.txt 并单独 commit
+(cd seedswap && sha256sum -c ../SHA256SUMS.txt)
+
+# 4. 推送并建 PR（base = Hinoaaaaaf212/SeedSwap:main）
+git push -u origin fix/<short-name>
+```
+
+建 PR 走本机 git 凭据 PAT 调 GitHub REST API（GitHub MCP fork 接口会 403），或网页新建；首次贡献者 fork PR 的 Actions 可能显示 `action_required`，需维护者批准 workflow。
+
+**review 期间改代码**：继续在 `fix/<short-name>` 上追加 commit 后 push；未合并前不要 rebase 到新 `main`，避免改写已提交 PR 的历史。若需要临时装机测试，可把该 commit cherry-pick 到 `my-patched` 末端。
+
+**合并后收尾**：删掉本地与远端的 `fix/<short-name>` 分支，然后 `git checkout my-patched && git rebase main`——新 PR 的 commit 会被按 patch-id 自动跳过；重编回填 `SHA256SUMS.txt`，最后 `git push --force-with-lease origin my-patched`。
+
+**例外（stacked PR）**：若新修复依赖尚未合并的 PR（例如用到 #90 的新函数），才以那条 PR 分支为 base 提 stacked PR，并在描述里写明依赖；前置 PR 合并后转回基于 `main`。
