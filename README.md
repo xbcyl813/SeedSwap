@@ -1,78 +1,94 @@
+简体中文 | [English](README.en.md)
+
 # SeedSwap
 
-Play Switch 1 and Switch 2 games on a Switch 2. SeedSwap runs them in place of Seedsow Lullaby or
-another game you have installed, or puts them on the HOME menu with their own icon.
+> [!IMPORTANT]
+> **非官方自用修改版 · `v1.13.0-patched-1`**
+> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-1) 的 `seedswap.nro`（SHA256 `1e1687f1d4cba16f3510b27ab757e2478cfc90650105cb759c345ba20622ebf8`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
 
-Needs firmware 23.0.1 and kaiHEN 20261201.1.
+## 本修改版完善的内容（相对上游 v1.13.0）
+
+| 上游 PR | 修复内容 |
+| :-- | :-- |
+| [#87](https://github.com/Hinoaaaaaf212/SeedSwap/pull/87) | 修复 Switch 2 原生（ZBIC）游戏串流直装 HOME 的容量预检，避免误判空间不足 |
+| [#90](https://github.com/Hinoaaaaaf212/SeedSwap/pull/90) | **OrderedSink 单调直写**：带 DLC 的 NUP 可直接按顺序串流写进 HOME，不再生成 `romfs.bin.part` 与 TF 卡上的完整 RomFS 副本，消除「双倍空间占用」和回退慢速；同时修正回退预检日志误报陈旧的 `0x202` 目录错误，改为明确提示 NUP 物理布局非单调 |
+| [#95](https://github.com/Hinoaaaaaf212/SeedSwap/pull/95) | 修复 `nn::ngc::ProfanityFilter` 桩的内部状态不自洽，解决《牧场物语 来吧！风之繁华集市》等游戏玩家起名被误判为「无效输入」或「含有不当文字」 |
+| [#96](https://github.com/Hinoaaaaaf212/SeedSwap/pull/96) | 串流直装 HOME 时把 NUP 图标压缩后缓存到 `<SS_ROOT>/home/<app_id>/icon.jpg`，修复 SeedSwap 的 HOME 页只显示首字母色块（大图标如星露谷 200 KB 会先压缩至 ≤128 KB） |
+
+> 若某个游戏的 NUP 物理布局本身非单调，仍会走 `romfs.bin.part` 回退；这类游戏可先用 [NupEditor](https://github.com/xbcyl813/NupEditor) 的「游戏文件重组」输出 `_reordered.nup`（原件不动）再串流安装，即可免回退。
+
+**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行。
+
+**使用方式**：从 [v1.13.0-patched-1 Release](../../releases/tag/v1.13.0-patched-1) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
+
+**分支说明**：`main` 与上游 `main` 逐字节一致，只做 fast-forward、不掺入本地改动，用于提交干净 PR；上述修复均以独立 PR 提交上游，合并后 `my-patched` 会 rebase 自动收敛。
+
+在 Switch 2 上玩 Switch 1 和 Switch 2 游戏。SeedSwap 可以让它们替代 Seedsow Lullaby 或你已安装的其他游戏运行，也可以把它们连同各自的图标放到 HOME 菜单上。
+
+需要固件 23.0.1 与 kaiHEN 20261201.1。
 
 > [!WARNING]
-> **SeedSwap can brick your console.** It's rare, but it can happen. It runs under kaiHEN, with full
-> access to the system, and changes saves and files on the SD card. Use it at your own risk.
+> **SeedSwap 可能导致主机变砖。** 虽然罕见，但确实可能发生。它运行在 kaiHEN 下，拥有系统完全访问权限，并会修改 SD 卡上的存档与文件。使用风险自负。
 
 > [!CAUTION]
-> **Nintendo can ban your console.** Putting games on the HOME menu installs games Nintendo didn't sign
-> and patches the system so they start. That is the kind of thing Nintendo bans consoles for. Keep the
-> console offline, and use it at your own risk!!
+> **任天堂可能封禁你的主机。** 把游戏装到 HOME 菜单会安装未经任天堂签名的游戏，并修补系统使其启动。这正是任天堂封禁主机的行为。请保持主机离线，使用风险自负！！
 
 | | |
 |---|---|
-| ![SeedSwap's Library](images/library.png) | ![Converting a dump on the console](images/convert.png) |
-| ![Choosing the HOME icon for a game](images/home.png) | ![Picking a host](images/hosts.png) |
-| ![Saves and backups](images/saves.png) | ![Mods](images/mods.png) |
+| ![SeedSwap 的游戏库](images/library.png) | ![在主机上转换 dump](images/convert.png) |
+| ![为游戏选择 HOME 图标](images/home.png) | ![选择宿主游戏](images/hosts.png) |
+| ![存档与备份](images/saves.png) | ![Mod](images/mods.png) |
 
-*Screenshots from the PC preview. The users are made up.*
+*截图来自 PC 预览版，其中的用户均为虚构。*
 
-## Get started
+## 快速开始
 
-All you need is **`seedswap.nro`** from the [latest release](../../releases/latest).
+你只需要 [最新 Release](../../releases/latest) 中的 **`seedswap.nro`**。
 
-1. Start kaiHEN 20261201.1 the way you already do: with rushinz's
-   [seedsow-semi-untethered](https://gitlab.com/rushinz/seedsow-semi-untethered) (Seedsow Lullaby),
-   kurumuz's [ns2jb](https://gitlab.com/kurumuz/ns2jb) (SmileBASIC 4) or a CivSwitch-based tool.
-2. Copy `seedswap.nro` to `SD:/switch/seedswap.nro`.
-3. Hold **R** while you start a game, and open SeedSwap in the Homebrew Menu.
+1. 按你已有的方式启动 kaiHEN 20261201.1：rushinz 的
+   [seedsow-semi-untethered](https://gitlab.com/rushinz/seedsow-semi-untethered)（Seedsow Lullaby）、
+   kurumuz 的 [ns2jb](https://gitlab.com/kurumuz/ns2jb)（SmileBASIC 4），或基于 CivSwitch 的工具。
+2. 把 `seedswap.nro` 复制到 `SD:/switch/seedswap.nro`。
+3. 启动游戏时按住 **R**，在 Homebrew Menu 中打开 SeedSwap。
 
-**[INSTALL.md](INSTALL.md)** has the details.
+详细步骤见 **[INSTALL.md](INSTALL.md)**（英文）。
 
-> **Use only your own games and keys.** This repository has neither. Don't download them.
+> **请只使用你自己拥有的游戏和密钥。** 本仓库不包含这些内容，也不要去下载。
 
-## What it does
+## 功能
 
-- Converts your game dumps on the console, with their updates and DLC.
-- Switches between games. Each game keeps its own save.
-- Runs your games in place of Seedsow or any game you have installed (the host).
-- Puts a game on the HOME menu with its own icon, on the SD card or in system memory, with its DLC.
-- Puts a game on HOME straight from a computer over USB (`.nup`, `.nsp`, `.nsz`, `.xci`, `.xcz`).
-- Builds mods into a game (romfs, exefs and patch folders, as for Atmosphère).
-- Updates itself when you ask it to.
+- 在主机上转换你的游戏 dump，包含更新与 DLC。
+- 在多款游戏间切换，每款游戏保留独立存档。
+- 让游戏替代 Seedsow 或你已安装的任意游戏（宿主）运行。
+- 把游戏连同自己的图标装到 HOME 菜单，可放在 SD 卡或系统内存，含 DLC。
+- 通过 USB 从电脑直接串流安装到 HOME（`.nup`、`.nsp`、`.nsz`、`.xci`、`.xcz`）。
+- 为游戏内置 Mod（romfs、exefs 与 patch 文件夹，与 Atmosphère 相同）。
+- 需要时自行更新。
 
-## Build it yourself
+## 自行构建
 
-GitHub Actions builds `seedswap.nro` on every push and checks it against `SHA256SUMS.txt`. To build it
-yourself, see `seedswap/README.md`.
+GitHub Actions 会在每次 push 时构建 `seedswap.nro`，并用 `SHA256SUMS.txt` 校验。自行构建方法见 `seedswap/README.md`。
 
-## What's in this repository
+## 仓库内容
 
-| Path | What |
+| 路径 | 说明 |
 |---|---|
-| `seedswap/` | SeedSwap's source, `plugin/`, its kaiHEN plugin for games on the HOME menu, and `standin/`, the module that answers services a game's host doesn't allow |
-| `images/` | the screenshots above |
+| `seedswap/` | SeedSwap 源码；`plugin/` 是面向 HOME 游戏的 kaiHEN 插件；`standin/` 是回应宿主游戏不允许的服务的模块 |
+| `images/` | 上面的截图 |
+| `LOCAL-MAINTENANCE.md` | 本 fork 自用分支维护约定 |
 
-## Licences
+## 许可
 
-- **GPL-2.0 (`LICENSE`)** for everything here except the parts below.
-- **MIT or public domain:** `seedswap/source/vendor/stb_image.h`, `seedswap/source/vendor/stb_image_write.h`.
-- **GPL-2.0:** `seedswap/source/vendor/zstd-zbic/`, Zstandard with Atmosphère's changes (its `NOTICE`), and
-  `seedswap/source/vendor/libhaze/`, the MTP responder library derived from Atmosphère's haze.
-- **Ubuntu font licence:** `seedswap/source/font_data.c` and `seedswap/assets/fonts/`
-  (`licenses/UBUNTU-FONT-LICENCE.txt`).
-- **Built into the NRO from the toolchain:** json-c, MIT (`licenses/JSON-C-LICENCE.txt`), and zlib
-  (`licenses/ZLIB-LICENCE.txt`).
+- **GPL-2.0（`LICENSE`）**：除下列部分外的所有内容。
+- **MIT 或公有领域**：`seedswap/source/vendor/stb_image.h`、`seedswap/source/vendor/stb_image_write.h`。
+- **GPL-2.0**：`seedswap/source/vendor/zstd-zbic/`（含 Atmosphère 修改的 Zstandard，见其 `NOTICE`）与 `seedswap/source/vendor/libhaze/`（源自 Atmosphère haze 的 MTP responder 库）。
+- **Ubuntu 字体许可**：`seedswap/source/font_data.c` 与 `seedswap/assets/fonts/`（`licenses/UBUNTU-FONT-LICENCE.txt`）。
+- **由工具链编入 NRO**：json-c，MIT（`licenses/JSON-C-LICENCE.txt`）以及 zlib（`licenses/ZLIB-LICENCE.txt`）。
 
-## Credits
+## 致谢
 
-| Who | Project |
+| 贡献者 | 项目 |
 |---|---|
-| ouncebrew | kaiHEN, libounce, ounce-devkit |
-| Atmosphère-NX | Zstandard with ZBIC, haze/libhaze |
-| Olmectron | nx2-flow's service stand-in (`seedswap/standin/`) |
+| ouncebrew | kaiHEN、libounce、ounce-devkit |
+| Atmosphère-NX | Zstandard with ZBIC、haze/libhaze |
+| Olmectron | nx2-flow 的服务替代模块（`seedswap/standin/`） |

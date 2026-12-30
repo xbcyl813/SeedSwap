@@ -1,0 +1,102 @@
+English | [简体中文](README.md)
+
+# SeedSwap
+
+> [!IMPORTANT]
+> **Unofficial patched build · `v1.13.0-patched-1`**
+> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-1) (SHA256 `1e1687f1d4cba16f3510b27ab757e2478cfc90650105cb759c345ba20622ebf8`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
+
+## What this patched build changes (vs. upstream v1.13.0)
+
+| Upstream PR | Fix |
+| :-- | :-- |
+| [#87](https://github.com/Hinoaaaaaf212/SeedSwap/pull/87) | Fix capacity prebuild check for streaming direct HOME installs of Switch 2 native (ZBIC) games |
+| [#90](https://github.com/Hinoaaaaaf212/SeedSwap/pull/90) | **OrderedSink monotonic streaming**: NUPs with bundled DLC stream into HOME in physical order without `romfs.bin.part` or a full RomFS copy on the microSD card, eliminating double space usage and slow fallback installs; also replaces the stale `0x202` directory error in fallback precheck logs with a clear non-monotonic layout message |
+| [#95](https://github.com/Hinoaaaaaf212/SeedSwap/pull/95) | Make the `nn::ngc::ProfanityFilter` stub state self-consistent, fixing player name input wrongly rejected as "invalid input" or "contains inappropriate text" in games such as STORY OF SEASONS: Grand Bazaar |
+| [#96](https://github.com/Hinoaaaaaf212/SeedSwap/pull/96) | Cache the NUP icon for direct HOME installs to `<SS_ROOT>/home/<app_id>/icon.jpg`, fixing initials tiles in SeedSwap's HOME tab (oversized icons such as Stardew Valley's 200 KB are shrunk to ≤128 KB first) |
+
+> If a game's NUP layout is itself non-monotonic, it will still fall back to `romfs.bin.part`; use [NupEditor](https://github.com/xbcyl813/NupEditor) "Game File Reorder" to output a `_reordered.nup` (leaving the original untouched) and stream-install that file to avoid the fallback.
+
+**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others.
+
+**Usage**: download `seedswap.nro` from [v1.13.0-patched-1](../../releases/tag/v1.13.0-patched-1) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
+
+**Branches**: `main` is byte-for-byte identical to upstream `main` (fast-forward only, no local commits) and is used to submit clean PRs; all fixes above were submitted as individual upstream PRs, and `my-patched` will converge automatically via rebase once they are merged.
+
+Play Switch 1 and Switch 2 games on a Switch 2. SeedSwap runs them in place of Seedsow Lullaby or
+another game you have installed, or puts them on the HOME menu with their own icon.
+
+Needs firmware 23.0.1 and kaiHEN 20261201.1.
+
+> [!WARNING]
+> **SeedSwap can brick your console.** It's rare, but it can happen. It runs under kaiHEN, with full
+> access to the system, and changes saves and files on the SD card. Use it at your own risk.
+
+> [!CAUTION]
+> **Nintendo can ban your console.** Putting games on the HOME menu installs games Nintendo didn't sign
+> and patches the system so they start. That is the kind of thing Nintendo bans consoles for. Keep the
+> console offline, and use it at your own risk!!
+
+| | |
+|---|---|
+| ![SeedSwap's Library](images/library.png) | ![Converting a dump on the console](images/convert.png) |
+| ![Choosing the HOME icon for a game](images/home.png) | ![Picking a host](images/hosts.png) |
+| ![Saves and backups](images/saves.png) | ![Mods](images/mods.png) |
+
+*Screenshots from the PC preview. The users are made up.*
+
+## Get started
+
+All you need is **`seedswap.nro`** from the [latest release](../../releases/latest).
+
+1. Start kaiHEN 20261201.1 the way you already do: with rushinz's
+   [seedsow-semi-untethered](https://gitlab.com/rushinz/seedsow-semi-untethered) (Seedsow Lullaby),
+   kurumuz's [ns2jb](https://gitlab.com/kurumuz/ns2jb) (SmileBASIC 4) or a CivSwitch-based tool.
+2. Copy `seedswap.nro` to `SD:/switch/seedswap.nro`.
+3. Hold **R** while you start a game, and open SeedSwap in the Homebrew Menu.
+
+**[INSTALL.md](INSTALL.md)** has the details.
+
+> **Use only your own games and keys.** This repository has neither. Don't download them.
+
+## What it does
+
+- Converts your game dumps on the console, with their updates and DLC.
+- Switches between games. Each game keeps its own save.
+- Runs your games in place of Seedsow or any game you have installed (the host).
+- Puts a game on the HOME menu with its own icon, on the SD card or in system memory, with its DLC.
+- Puts a game on HOME straight from a computer over USB (`.nup`, `.nsp`, `.nsz`, `.xci`, `.xcz`).
+- Builds mods into a game (romfs, exefs and patch folders, as for Atmosphère).
+- Updates itself when you ask it to.
+
+## Build it yourself
+
+GitHub Actions builds `seedswap.nro` on every push and checks it against `SHA256SUMS.txt`. To build it
+yourself, see `seedswap/README.md`.
+
+## What's in this repository
+
+| Path | What |
+|---|---|
+| `seedswap/` | SeedSwap's source, `plugin/`, its kaiHEN plugin for games on the HOME menu, and `standin/`, the module that answers services a game's host doesn't allow |
+| `images/` | the screenshots above |
+| `LOCAL-MAINTENANCE.md` | branch conventions for this patched fork |
+
+## Licences
+
+- **GPL-2.0 (`LICENSE`)** for everything here except the parts below.
+- **MIT or public domain:** `seedswap/source/vendor/stb_image.h`, `seedswap/source/vendor/stb_image_write.h`.
+- **GPL-2.0:** `seedswap/source/vendor/zstd-zbic/`, Zstandard with Atmosphère's changes (its `NOTICE`), and
+  `seedswap/source/vendor/libhaze/`, the MTP responder library derived from Atmosphère's haze.
+- **Ubuntu font licence:** `seedswap/source/font_data.c` and `seedswap/assets/fonts/`
+  (`licenses/UBUNTU-FONT-LICENCE.txt`).
+- **Built into the NRO from the toolchain:** json-c, MIT (`licenses/JSON-C-LICENCE.txt`), and zlib
+  (`licenses/ZLIB-LICENCE.txt`).
+
+## Credits
+
+| Who | Project |
+|---|---|
+| ouncebrew | kaiHEN, libounce, ounce-devkit |
+| Atmosphère-NX | Zstandard with ZBIC, haze/libhaze |
+| Olmectron | nx2-flow's service stand-in (`seedswap/standin/`) |

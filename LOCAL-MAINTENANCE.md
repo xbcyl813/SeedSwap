@@ -7,7 +7,9 @@
 | `main` | 与上游 `Hinoaaaaaf212/SeedSwap` `main` 完全一致的干净基线 | **只做 fast-forward**；不提交任何本地改动，随时用来开干净 PR |
 | `my-patched` | 自用合集版：上游 + 尚未合并的 PR 补丁 + 本地私有改动 | **只做 rebase** 到 `main`；不 merge `main` |
 
-当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `8242f3a1fd305f7862bc131b3bab0c5624a6e88441e05ce5be390d360b56c24b`，已在实机验证。
+> **fork 默认分支为 `my-patched`**（2026-12-28 设定）：便于仓库首页直接显示修改版 README 与 Release；`main` 仍与上游逐字节一致、只做 fast-forward，是提交干净 PR 的基线，不受默认分支切换影响。
+
+当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）+ PR #96（HOME 页图标缓存）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `1e1687f1d4cba16f3510b27ab757e2478cfc90650105cb759c345ba20622ebf8`（Release `v1.13.0-patched-1`，非官方自用修改版），已在实机验证。
 
 ## 上游更新后的同步步骤
 
