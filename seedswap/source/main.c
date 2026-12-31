@@ -2,6 +2,7 @@
 #include "compat_game.h"
 #include "convert.h"
 #include "gfx.h"
+#include "i18n.h"
 #include "home_prebuild.h"
 #include "model.h"
 #include "platform.h"
@@ -20,6 +21,7 @@ int main(void) {
     convert_cleanup_temp_dirs();
     char err[200];
     compat_ensure_patcher(true, err, sizeof(err));
+    i18n_init();
     ui_init();
     while (plat_loop()) {
         if (!ui_input(plat_buttons_down())) break;
