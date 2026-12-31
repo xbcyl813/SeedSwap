@@ -605,7 +605,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
         goto out;
     }
 
-    if (cb) cb(0.01f, "Reading the add-on content…");
+    if (cb) cb(0.01f, tr("Reading the add-on content…"));
     keys = keys_read(keys_path);
     if (!keys) {
         bool all_nup = true;
@@ -630,11 +630,11 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
     for (int k = 0; k < npaths; k++) {
         const char *base = strrchr(paths[k], '/');
         const char *short_name = base ? base + 1 : paths[k];
-        if (cb && npaths > 1) cb(0.01f + 0.02f * (float)k / (float)npaths, "Reading the add-on content…");
+        if (cb && npaths > 1) cb(0.01f + 0.02f * (float)k / (float)npaths, tr("Reading the add-on content…"));
         VfsFile *nf = stream_nup ? NULL : vfs_open(VFS_SD, paths[k], false);
         if (!stream_nup && !nf) {
             char e[400];
-            snprintf(e, sizeof(e), "%s could not be opened.", paths[k]);
+            snprintf(e, sizeof(e), tr("%s could not be opened."), paths[k]);
             if (strict) { snprintf(err, errn, "%s", e); goto out; }
             skip_note(out, e);
             continue;
@@ -654,8 +654,8 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
                 if (!sub_count) {
                     if (!stream_nup) nup_close(nup);
                     nup = NULL;
-                    if (strict) snprintf(open_err, sizeof(open_err), "This .nup holds a game, not DLC.");
-                    else snprintf(open_err, sizeof(open_err), "%s: This .nup holds a game, not DLC.", short_name);
+                    if (strict) snprintf(open_err, sizeof(open_err), tr("This .nup holds a game, not DLC."));
+                    else snprintf(open_err, sizeof(open_err), tr("%s: This .nup holds a game, not DLC."), short_name);
                 }
             }
         }
@@ -707,17 +707,17 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
                 for (int i = 0; i < nids; i++)
                     if (dlc_same_id(ids[i], pkg->title_id, program_id)) in = true;
                 if (!dlc_for_game(pkg->application_id, program_id))
-                    snprintf(e, sizeof(e), "This add-on content is for the game %016llx, not for this one (%016llx).",
+                    snprintf(e, sizeof(e), tr("This add-on content is for the game %016llx, not for this one (%016llx)."),
                              (unsigned long long)pkg->application_id, (unsigned long long)program_id);
                 else if (p->index < 0 || p->index > AOC_MAX_INDEX)
-                    snprintf(e, sizeof(e), "The add-on content's ID %016llx is not one of this game's add-on content IDs.",
+                    snprintf(e, sizeof(e), tr("The add-on content's ID %016llx is not one of this game's add-on content IDs."),
                              (unsigned long long)pkg->title_id);
                 else if (version_code >= 0 && pkg->required_version > version_code)
-                    snprintf(e, sizeof(e), "%s needs version %u or later of the game; the library holds version %lld. "
+                    snprintf(e, sizeof(e), tr("%s needs version %u or later of the game; the library holds version %lld. "
                              "Update the game first (prepare_game.py with the update, or the console converter once it "
-                             "handles updates).", p->name, pkg->required_version, (long long)version_code);
-                else if (in) snprintf(e, sizeof(e), "%s is already built into this game.", p->name);
-                else if (twice) snprintf(e, sizeof(e), "%s is on the card twice; it goes in once.", p->name);
+                             "handles updates)."), p->name, pkg->required_version, (long long)version_code);
+                else if (in) snprintf(e, sizeof(e), tr("%s is already built into this game."), p->name);
+                else if (twice) snprintf(e, sizeof(e), tr("%s is on the card twice; it goes in once."), p->name);
             }
             if (e[0]) {
                 if (strict) { vfs_close(nf); snprintf(err, errn, "%s", e); goto out; }
@@ -791,7 +791,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
         }
     }
     {
-        if (cb) cb(0.03f, "Checking that the dumps are originals…");
+        if (cb) cb(0.03f, tr("Checking that the dumps are originals…"));
         int mounts = -2, warned = 0;
         char first_warning[sizeof(out->warning)] = "";
         for (int k = 0; k < npacks; k++) {
@@ -895,7 +895,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
 
     if (stream_fn && !stream_fn(&plan, files, count, rf, stream_user, err, errn)) goto undo;
     if (stream_fn) header_written = true;
-    if (cb) cb(0.82f, "Appending the add-on content to romfs.bin…");
+    if (cb) cb(0.82f, tr("Appending the add-on content to romfs.bin…"));
     if (!romfs_done && !stream_fn) {
         uint8_t want[32], got[32], head[0x50];
         bool w = true;
@@ -938,7 +938,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
                      "is unchanged."));
             goto undo;
         }
-        if (cb) cb(0.89f, "Pointing romfs.bin at the new file tables…");
+        if (cb) cb(0.89f, tr("Pointing romfs.bin at the new file tables…"));
         header_written = true;
         w = vfs_write(rf, 8, plan.new_header + 8, 0x48) == 0 && vfs_flush(rf) == 0 && read_at(rf, 0, head, 0x50) &&
             !memcmp(head, plan.new_header, 0x50);
@@ -977,7 +977,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
         }
     }
 
-    if (cb) cb(0.97f, "Putting the new game image in place…");
+    if (cb) cb(0.97f, tr("Putting the new game image in place…"));
     {
         char old_key[17] = "", new_key[17] = "";
         compat_image_key(exefs, old_key);
@@ -1067,7 +1067,7 @@ static bool dlc_add_set(const char *const *paths, int npaths, bool strict, const
         app_log("DLC: %d add-ons built into %016llx together (%d in all): %d sdk instructions, mount \"%s\", %lld bytes appended to "
                 "romfs.bin", nnew, (unsigned long long)program_id, count, out->changed, out->mount_name,
                 (long long)out->tail_bytes);
-    if (cb) cb(1.f, "Done");
+    if (cb) cb(1.f, tr("Done"));
     ok = true;
     goto out;
 
@@ -1580,7 +1580,7 @@ int dlc_beside_add(const char *dir, DlcCode *code, const char *const *paths, int
         snprintf(path, sizeof(path), "%s/%s", dir, OTHERS[k]);
         if (!exists(path, NULL)) continue;
         snprintf(err, errn, k ? tr("Another game is switched into this one. Switch it back to itself first.")
-                              : "SD:%s holds other code for this game. Switch it back or move it away first.", path);
+                              : tr("SD:%s holds other code for this game. Switch it back or move it away first."), path);
         goto out;
     }
     if (exists(sdk_path, NULL) && !beside_sdk_ours(mark, sdk_path)) {

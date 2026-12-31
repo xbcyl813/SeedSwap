@@ -459,7 +459,7 @@ struct MtpJob {
             app_log("MTP: HOME icon cache not written for %016llx", (unsigned long long)app);
         free(icon);
         mutexLock(&mutex);
-        set_locked(JobState::Done, "Installed");
+        set_locked(JobState::Done, tr("Installed"));
         thread_done = true;
         g_changed = true;
         mutexUnlock(&mutex);
@@ -496,7 +496,7 @@ struct MtpJob {
             mutexUnlock(&mutex);
             return false;
         }
-        set_locked(JobState::Receiving, "Receiving the .nup");
+        set_locked(JobState::Receiving, tr("Receiving the .nup"));
         Result rc = threadCreate(&thread, worker, this, NULL, 0x80000, 0x2c, -2);
         if (R_FAILED(rc) || R_FAILED(threadStart(&thread))) {
             snprintf(err, errn, tr("The install worker could not be started (0x%x)."), rc);
@@ -512,7 +512,7 @@ struct MtpJob {
     void cancel() {
         mutexLock(&mutex);
         enabled = false;
-        nup_stream_fail(&stream, "Stopped by the user.");
+        nup_stream_fail(&stream, tr("Stopped by the user."));
         session_file_valid = false;
         mutexUnlock(&mutex);
         join_locked();
@@ -527,11 +527,11 @@ struct MtpJob {
             snprintf(text, sizeof(text), tr("%s\nNot installed: %s\n"), stream.name, error);
         } else if (state == JobState::Done) {
             snprintf(text, sizeof(text), tr("%s\nInstalled on HOME (%s).\n"), stream.name,
-                     where == HOME_SD ? "SD card" : "system memory");
+                     where == HOME_SD ? tr("SD card") : tr("system memory"));
         } else {
             snprintf(text, sizeof(text), tr("%s\n%s\nReceived %.2f of %.2f GB, %.1f MB/s\n%s%.0f%%\n"), stream.name,
                      detail, (double)stream.write_pos / 1e9, (double)stream.size / 1e9, recv_bps / 1048576.0,
-                     state == JobState::Receiving ? "" : "Installing: ", fraction < 0 ? 0.0 : fraction * 100.0);
+                     state == JobState::Receiving ? "" : tr("Installing: "), fraction < 0 ? 0.0 : fraction * 100.0);
         }
         std::string out = text;
         mutexUnlock(&mutex);
@@ -568,7 +568,7 @@ struct FileRecv {
         if (room >= 0 && (uint64_t)room < sz + (64ull << 20)) {
             snprintf(err, errn, tr("The SD card has %.1f GB free; %s needs %.1f GB."), (double)room / 1e9, n.c_str(),
                      (double)sz / 1e9);
-            snprintf(last, sizeof(last), "%s\nNot received: the SD card doesn't have room for it.\n", n.c_str());
+            snprintf(last, sizeof(last), tr("%s\nNot received: the SD card doesn't have room for it.\n"), n.c_str());
             mutexUnlock(&mutex);
             return false;
         }
@@ -632,20 +632,20 @@ struct FileRecv {
             if (vfs_stat(VFS_SD, item.path, NULL, NULL) == 0) vfs_delete(VFS_SD, item.path);
             if (vfs_rename(VFS_SD, temp, item.path) != 0) {
                 app_log("ERROR MTP: %s couldn't be moved to %s: %s", temp, item.path, vfs_last_error());
-                snprintf(last, sizeof(last), "%s\nNot received: it couldn't be moved to %s.\n", name.c_str(), NSP_DIR);
+                snprintf(last, sizeof(last), tr("%s\nNot received: it couldn't be moved to %s.\n"), name.c_str(), NSP_DIR);
                 vfs_delete(VFS_SD, temp);
                 whole = false;
             }
         } else {
             app_log("MTP: %s stopped after %llu of %llu bytes", name.c_str(), (unsigned long long)written,
                     (unsigned long long)size);
-            snprintf(last, sizeof(last), "%s\nNot received: the copy stopped before the end.\n", name.c_str());
+            snprintf(last, sizeof(last), tr("%s\nNot received: the copy stopped before the end.\n"), name.c_str());
             vfs_delete(VFS_SD, temp);
         }
         if (whole) {
             item.where = where;
             snprintf(item.name, sizeof(item.name), "%s", name.c_str());
-            snprintf(last, sizeof(last), "%s\nReceived. It goes on HOME once nothing else is being sent.\n",
+            snprintf(last, sizeof(last), tr("%s\nReceived. It goes on HOME once nothing else is being sent.\n"),
                      name.c_str());
             app_log("MTP: received %s (%llu bytes) for %s", item.path, (unsigned long long)size,
                     where == HOME_SD ? "SD" : "NAND");
@@ -762,9 +762,9 @@ bool current_file(const std::string &p, uint64_t *size) {
 class InstallProxy final : public haze::FileSystemProxyImpl {
 public:
     InstallProxy(HomeWhere where, bool slow) : where_(where) {
-        snprintf(name_, sizeof(name_), "%s", where == HOME_NAND ? "Add Home (Internal)"
-                                             : slow             ? "Add Home (SD, slower)"
-                                                                : "Add Home (SD)");
+        snprintf(name_, sizeof(name_), "%s", where == HOME_NAND ? tr("Add Home (Internal)")
+                                             : slow             ? tr("Add Home (SD, slower)")
+                                                                : tr("Add Home (SD)"));
     }
 
     std::string path_of(const char *path) const {

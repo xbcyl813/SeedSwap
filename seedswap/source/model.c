@@ -1290,7 +1290,7 @@ bool lib_move(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
 }
 
 static void fail(char *err, size_t n, const char *what) {
-    snprintf(err, n, "%s: %s", what, vfs_last_error());
+    snprintf(err, n, tr("%s: %s"), what, vfs_last_error());
     app_log("ERROR %s", err);
 }
 
@@ -1301,7 +1301,7 @@ static bool backup_save(Library *L, char *out_dir, size_t on, ProgressFn cb, cha
     plat_now(stamp, sizeof(stamp), true);
     int a = lib_active(L);
     snprintf(out_dir, on, "%s/%s-%s-%.8s", BACKUPS_DIR, stamp, a >= 0 ? L->games[a].id : "unknown", L->play_user_hex);
-    if (save_mount(&L->play_user, false) != 0) { fail(err, errn, "open the save"); return false; }
+    if (save_mount(&L->play_user, false) != 0) { fail(err, errn, tr("open the save")); return false; }
     TreeStats st = {0};
     tree_stats(VFS_SAVE, "/", &st);
     int64_t done = 0;
@@ -1309,7 +1309,7 @@ static bool backup_save(Library *L, char *out_dir, size_t on, ProgressFn cb, cha
     save_unmount();
     TreeStats chk = {0};
     if (ok) ok = tree_stats(VFS_SD, out_dir, &chk) && chk.files == st.files && chk.bytes == st.bytes;
-    if (!ok) { fail(err, errn, "back up the save"); return false; }
+    if (!ok) { fail(err, errn, tr("back up the save")); return false; }
     app_log("backup %s: %d files, %lld bytes", out_dir, st.files, (long long)st.bytes);
     return true;
 }
@@ -1319,7 +1319,7 @@ static int64_t mib_up(int64_t n) { return (n + 0xFFFFF) & ~(int64_t)0xFFFFF; }
 static bool ensure_save_room(Library *L, const Game *g, const char *src, int64_t *journal, char *err, size_t errn) {
     *journal = 0;
     int64_t blocks = 0, largest = 0, data = 0, jour = 0;
-    if (src && !tree_save_room(VFS_SD, src, &blocks, &largest)) { fail(err, errn, "read the saved slot"); return false; }
+    if (src && !tree_save_room(VFS_SD, src, &blocks, &largest)) { fail(err, errn, tr("read the saved slot")); return false; }
     int64_t need_d = mib_up(blocks + (1 << 20)), need_j = mib_up(largest + (1 << 20));
     if (g && g->save_need > need_d) need_d = mib_up(g->save_need);
     if (g && g->journal_need > need_j) need_j = mib_up(g->journal_need);
@@ -1350,16 +1350,16 @@ static bool restore_save(Library *L, const Game *g, const char *src, ProgressFn 
     if (!L->play_user_set) { snprintf(err, errn, tr("No play user is chosen (Saves tab, Y).")); return false; }
     if (uid_protected(&L->play_user)) { snprintf(err, errn, tr("refused: protected user")); return false; }
     TreeStats want = {0};
-    if (src && !tree_stats(VFS_SD, src, &want)) { fail(err, errn, "read the saved slot"); return false; }
+    if (src && !tree_stats(VFS_SD, src, &want)) { fail(err, errn, tr("read the saved slot")); return false; }
     int64_t journal = 0;
     if (!ensure_save_room(L, g, src, &journal, err, errn)) return false;
-    if (save_mount(&L->play_user, true) != 0) { fail(err, errn, "open the save for writing"); return false; }
+    if (save_mount(&L->play_user, true) != 0) { fail(err, errn, tr("open the save for writing")); return false; }
     int64_t done = 0, budget = journal > (2 << 20) ? journal - (1 << 20) : 0;
     bool ok = clear_dir(VFS_SAVE, "/") && (budget <= 0 || save_commit() == 0) &&
               (!src || copy_tree_commit(VFS_SD, src, VFS_SAVE, "/", want.bytes, &done, cb, budget, save_commit)) &&
               save_commit() == 0;
     save_unmount();
-    if (!ok) { fail(err, errn, "write the save"); return false; }
+    if (!ok) { fail(err, errn, tr("write the save")); return false; }
     TreeStats got = {0};
     if (save_mount(&L->play_user, false) == 0) {
         tree_stats(VFS_SAVE, "/", &got);
@@ -1499,9 +1499,9 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
         int64_t done = 0;
         TreeStats st = {0};
         tree_stats(VFS_SD, backup, &st);
-        if (!copy_tree(VFS_SD, backup, VFS_SD, tmp, st.bytes, &done, cb)) { fail(err, errn, "keep the outgoing save"); return false; }
+        if (!copy_tree(VFS_SD, backup, VFS_SD, tmp, st.bytes, &done, cb)) { fail(err, errn, tr("keep the outgoing save")); return false; }
         vfs_rmtree(VFS_SD, slot_from);
-        if (vfs_rename(VFS_SD, tmp, slot_from) != 0) { fail(err, errn, "store the outgoing save"); return false; }
+        if (vfs_rename(VFS_SD, tmp, slot_from) != 0) { fail(err, errn, tr("store the outgoing save")); return false; }
     }
     slot_path(L, save_id(L, to, H), slot_to, sizeof(slot_to));
     bool dir = false;
@@ -1537,7 +1537,7 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
             ok = vfs_rename(VFS_SD, a, b) == 0;
         }
     }
-    if (!ok) { fail(err, errn, "move the game files (journal kept)"); return false; }
+    if (!ok) { fail(err, errn, tr("move the game files (journal kept)")); return false; }
     snprintf(H->active_id, sizeof(H->active_id), "%s", to->id);
     write_state(L, 0);
     vfs_delete(VFS_SD, JOURNAL_INI);

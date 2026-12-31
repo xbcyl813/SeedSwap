@@ -315,7 +315,7 @@ const char *convert_blocker(const Library *L, const ConvertPlan *plan, int progr
     if (c->library >= 0) {
         const Game *g = &L->games[c->library];
         if (c->relation == VER_OLDER && !allow_older)
-            return "The library holds a newer version of this game. Its save may not load in an older one.";
+            return tr("The library holds a newer version of this game. Its save may not load in an older one.");
         if (!g->active && !g->builtin && g->host >= 0) {
             snprintf(why, sizeof(why), tr("This game is in %s now. Choose that host (-) first."), lib_game_host(L, g)->name);
             return why;
@@ -325,7 +325,7 @@ const char *convert_blocker(const Library *L, const ConvertPlan *plan, int progr
     if (plan->sd_free >= 0 && (uint64_t)plan->sd_free < need) {
         snprintf(why, sizeof(why), tr("Not enough room on the SD card: the game needs %.2f GB while it is built, %.2f GB are "
                  "free.%s"), (double)need / 1e9, (double)plan->sd_free / 1e9,
-                 c->library >= 0 ? " The old version stays until the new one is checked, so both have to fit." : "");
+                 c->library >= 0 ? tr(" The old version stays until the new one is checked, so both have to fit.") : "");
         return why;
     }
     return NULL;
@@ -517,7 +517,7 @@ static bool stream_dlc_prepare(Nup *nup, const NupTitle *base, uint64_t program_
         const NupTitle *t = nup_addon(nup, i);
         uint64_t low = t ? t->title_id & 0xFFFull : 0;
         if (!t || !low || low == 0x800 || t->title_id < 0x1000) {
-            snprintf(err, errn, "The .nup's ID %016llx isn't an add-on's.", (unsigned long long)(t ? t->title_id : 0));
+            snprintf(err, errn, tr("The .nup's ID %016llx isn't an add-on's."), (unsigned long long)(t ? t->title_id : 0));
             stream_dlc_free(out);
             return false;
         }
@@ -1331,8 +1331,8 @@ static bool convert_run_impl(Library *L, const ConvertPlan *plan, int program, b
     }
     if (fixes_mounts_temp_storage(main_nso)) {
         app_log("convert %s: it mounts temporary storage (nn::fs::MountTemporaryStorage)", id);
-        append(res->warnings, sizeof(res->warnings), " ", "The game uses temporary storage, which a host doesn't have, "
-               "so in a host it closes at start. On HOME it has its own.");
+        append(res->warnings, sizeof(res->warnings), " ", tr("The game uses temporary storage, which a host doesn't have, "
+               "so in a host it closes at start. On HOME it has its own."));
     }
 
     if (!exists(gdir, NULL)) {
@@ -1372,7 +1372,7 @@ static bool convert_run_impl(Library *L, const ConvertPlan *plan, int program, b
                 "the card", id, (double)rr.ms / 1000, rr.ms ? (double)rr.size / 1e3 / (double)rr.ms : 0.0,
                 rr.threaded ? "written behind" : "written in one thread", (double)rr.wait_ms / 1000,
                 (double)rr.card_checked / 1e6);
-    if (cb) cb(0.97f, "Writing the code image");
+    if (cb) cb(0.97f, tr("Writing the code image"));
     if (!write_checked(part_exefs, image, stage_image_size(unpadded), err, errn)) {
         vfs_delete(VFS_SD, part_romfs);
         goto done;
@@ -1380,7 +1380,7 @@ static bool convert_run_impl(Library *L, const ConvertPlan *plan, int program, b
 
     if (old && old->active) {
         char what[96];
-        if (!saves_backup_now(L, "before its update", NULL, err, errn)) {
+        if (!saves_backup_now(L, tr("before its update"), NULL, err, errn)) {
             snprintf(what, sizeof(what), "%s", err);
             snprintf(err, errn, tr("The save could not be backed up before the update, so nothing was changed: %s"), what);
             vfs_delete(VFS_SD, part_romfs);
@@ -1504,16 +1504,16 @@ static bool convert_run_impl(Library *L, const ConvertPlan *plan, int program, b
         phase(cb, 0.97f, 0.99f);
         if (compat_run(path, gdir, c->program_id, true, &info, scaled, e2, sizeof(e2))) {
             if (info.state == COMPAT_ST_APPLIED)
-                snprintf(res->compat, sizeof(res->compat), "%d applied", info.changes);
-            else snprintf(res->compat, sizeof(res->compat), "none needed");
+                snprintf(res->compat, sizeof(res->compat), tr("%d applied"), info.changes);
+            else snprintf(res->compat, sizeof(res->compat), tr("none needed"));
             int64_t n = 0;
             if (info.state == COMPAT_ST_APPLIED && file_sha(path, ed, &n)) {
                 for (int i = 0; i < nf; i++)
                     if (!strcmp(f[i].key, "exefs_sha256")) hexs(ed, 32, f[i].value);
                 if (!ini_write(ini_path, f, nf)) app_log("convert %s: game.ini could not be written again", id);
             }
-        } else snprintf(res->compat, sizeof(res->compat), "not applied: %s", e2);
-    } else snprintf(res->compat, sizeof(res->compat), "not applied, the patcher file isn't on the SD card");
+        } else snprintf(res->compat, sizeof(res->compat), tr("not applied: %s"), e2);
+    } else snprintf(res->compat, sizeof(res->compat), tr("not applied, the patcher file isn't on the SD card"));
     if (d.nup && nup_addon_count(d.nup) > 0) {
         DlcResult dr;
         char de[400];

@@ -1060,21 +1060,21 @@ bool pchtxt_parse(const char *text, size_t n, IpsPatch *out, char *err, size_t e
             if (half >= 0 || bytes == 0) bytes = -1;
         }
         if (bytes < 0) {
-            snprintf(err, errn, "line %d: bad patch bytes", line_no);
+            snprintf(err, errn, tr("line %d: bad patch bytes"), line_no);
             goto bad;
         }
         if (shifted < 0 || (uint64_t)shifted + (uint64_t)bytes > 0x100000000ull) {
-            snprintf(err, errn, "line %d: the offset is out of range", line_no);
+            snprintf(err, errn, tr("line %d: the offset is out of range"), line_no);
             goto bad;
         }
         if (!ips_push(out, (uint32_t)shifted, (uint32_t)bytes, dst, 0)) {
-            snprintf(err, errn, "not enough memory");
+            snprintf(err, errn, tr("not enough memory"));
             goto bad;
         }
         used += (size_t)bytes;
     }
     if (!out->have_id) {
-        snprintf(err, errn, "it has no @nsobid line");
+        snprintf(err, errn, tr("it has no @nsobid line"));
         goto bad;
     }
     return true;
@@ -1096,7 +1096,7 @@ static bool ips_apply(NsoImage *nso, const IpsPatch *p, unsigned *mask, unsigned
                 if (nso->mem[s] <= addr && addr < lim) seg = s, limit = lim;
             }
             if (seg < 0 || limit > nso->image_size) {
-                snprintf(err, errn, "it writes outside the module (at 0x%llx)", (unsigned long long)lo);
+                snprintf(err, errn, tr("it writes outside the module (at 0x%llx)"), (unsigned long long)lo);
                 return false;
             }
             uint64_t n = end - lo < limit - addr ? end - lo : limit - addr, need = addr - nso->mem[seg] + n;
@@ -1195,18 +1195,18 @@ static bool replace_file(const char *path, const uint8_t *data, size_t size, cha
     }
     if (!ok) {
         vfs_delete(VFS_SD, part);
-        snprintf(err, errn, "%s could not be written (or did not read back): %s", path, vfs_last_error());
+        snprintf(err, errn, tr("%s could not be written (or did not read back): %s"), path, vfs_last_error());
         return false;
     }
     vfs_delete(VFS_SD, old);
     if (exists(path, false, NULL) && vfs_rename(VFS_SD, path, old) != 0) {
         vfs_delete(VFS_SD, part);
-        snprintf(err, errn, "%s could not be moved aside.", path);
+        snprintf(err, errn, tr("%s could not be moved aside."), path);
         return false;
     }
     if (vfs_rename(VFS_SD, part, path) != 0) {
         vfs_rename(VFS_SD, old, path);
-        snprintf(err, errn, "The new %s could not be moved into place.", path);
+        snprintf(err, errn, tr("The new %s could not be moved into place."), path);
         return false;
     }
     vfs_delete(VFS_SD, old);
@@ -1222,7 +1222,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
     void *img_v = NULL;
     size_t img_n = 0;
     if (!read_blob(VFS_SD, exefs_path, EXEFS_MAX, &img_v, &img_n)) {
-        snprintf(err, errn, "The game's exefs.nsp could not be read.");
+        snprintf(err, errn, tr("The game's exefs.nsp could not be read."));
         return false;
     }
     uint8_t *img = img_v;
@@ -1235,7 +1235,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
     char kept_dir[300];
     snprintf(kept_dir, sizeof(kept_dir), "%s/" CODE_DIR, game_dir);
     if (ne <= 0 || !lp) {
-        snprintf(err, errn, "The game's exefs.nsp isn't an ExeFS image SeedSwap can read.");
+        snprintf(err, errn, tr("The game's exefs.nsp isn't an ExeFS image SeedSwap can read."));
         goto out;
     }
     for (int i = 0; i < ne; i++) {
@@ -1269,7 +1269,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
         } else snprintf(why, sizeof(why), "it could not be read");
         free(d);
         if (!good) {
-            snprintf(err, errn, "The patch %s can't be used: %s.", base, why);
+            snprintf(err, errn, tr("The patch %s can't be used: %s."), base, why);
             goto out;
         }
         nlp++;
@@ -1294,14 +1294,14 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
             size_t dn = 0;
             if (!read_blob(VFS_SD, rep->src, EXEFS_MAX, &d, &dn) || dn < 0x100 || memcmp(d, "NSO0", 4)) {
                 free(d);
-                snprintf(err, errn, "The mod's %s isn't a module SeedSwap can use.", pf->name);
+                snprintf(err, errn, tr("The mod's %s isn't a module SeedSwap can use."), pf->name);
                 goto out;
             }
             NsoImage chk;
             char why[120];
             if (nso_load(d, dn, &chk, why, sizeof(why)) != 0) {
                 free(d);
-                snprintf(err, errn, "The mod's %s doesn't load: %s.", pf->name, why);
+                snprintf(err, errn, tr("The mod's %s doesn't load: %s."), pf->name, why);
                 goto out;
             }
             nso_free(&chk);
@@ -1320,7 +1320,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
         NsoImage nso;
         char why[120];
         if (nso_load(pf->data, pf->size, &nso, why, sizeof(why)) != 0) {
-            snprintf(err, errn, "The game's %s doesn't load: %s.", pf->name, why);
+            snprintf(err, errn, tr("The game's %s doesn't load: %s."), pf->name, why);
             goto out;
         }
         unsigned mask = 0, grown = 0;
@@ -1329,7 +1329,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
             char e2[120];
             if (!ips_apply(&nso, &lp[i].patch, &mask, &grown, e2, sizeof(e2))) {
                 nso_free(&nso);
-                snprintf(err, errn, "The patch %s can't be applied to %s: %s.", lp[i].name, pf->name, e2);
+                snprintf(err, errn, tr("The patch %s can't be applied to %s: %s."), lp[i].name, pf->name, e2);
                 goto out;
             }
             if (!lp[i].used) res->patches++;
@@ -1340,7 +1340,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
             size_t nn = 0;
             if (nso_build(&nso, mask, &nb, &nn) != 0) {
                 nso_free(&nso);
-                snprintf(err, errn, "The patched %s could not be written.", pf->name);
+                snprintf(err, errn, tr("The patched %s could not be written."), pf->name);
                 goto out;
             }
             for (int sg = 0; sg < 3; sg++)
@@ -1364,7 +1364,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
         size_t dn = 0;
         if (!read_blob(VFS_SD, m->src, EXEFS_MAX, &d, &dn) || dn < 0x100 || memcmp(d, "NSO0", 4)) {
             free(d);
-            snprintf(err, errn, "The mod's %s isn't a module SeedSwap can use.", m->rel);
+            snprintf(err, errn, tr("The mod's %s isn't a module SeedSwap can use."), m->rel);
             goto out;
         }
         snprintf(files[nf].name, sizeof(files[nf].name), "%s", m->rel);
@@ -1398,7 +1398,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
         uint8_t *out_img = NULL;
         size_t out_n = 0;
         if (!pfs0_write(keep, nk, img_n, &out_img, &out_n)) {
-            snprintf(err, errn, "Not enough memory for the new code image.");
+            snprintf(err, errn, tr("Not enough memory for the new code image."));
             goto out;
         }
         char old_key[17] = "", new_key[17] = "";
@@ -1408,7 +1408,7 @@ static bool code_apply(const char *exefs_path, const char *game_dir, FileList *m
         vfs_delete(VFS_SD, key_file);
         if (have_key && main_whole && !write_text(VFS_SD, key_file, old_key)) {
             free(out_img);
-            snprintf(err, errn, "%s could not be written.", key_file);
+            snprintf(err, errn, tr("%s could not be written."), key_file);
             goto out;
         }
         ok = replace_file(exefs_path, out_img, out_n, err, errn);
@@ -1430,7 +1430,7 @@ static bool code_undo(const char *exefs_path, const char *game_dir, const char *
     void *img_v = NULL;
     size_t img_n = 0;
     if (!read_blob(VFS_SD, exefs_path, EXEFS_MAX, &img_v, &img_n)) {
-        snprintf(err, errn, "The game's exefs.nsp could not be read.");
+        snprintf(err, errn, tr("The game's exefs.nsp could not be read."));
         return false;
     }
     uint8_t *img = img_v;
@@ -1440,7 +1440,7 @@ static bool code_undo(const char *exefs_path, const char *game_dir, const char *
     int nf = 0;
     bool ok = false;
     if (ne <= 0) {
-        snprintf(err, errn, "The game's exefs.nsp isn't an ExeFS image SeedSwap can read.");
+        snprintf(err, errn, tr("The game's exefs.nsp isn't an ExeFS image SeedSwap can read."));
         goto out;
     }
     for (int i = 0; i < ne; i++) {
@@ -1475,7 +1475,7 @@ static bool code_undo(const char *exefs_path, const char *game_dir, const char *
         uint8_t *out_img = NULL;
         size_t out_n = 0;
         if (!pfs0_write(files, nf, 0, &out_img, &out_n)) {
-            snprintf(err, errn, "Not enough memory for the code image.");
+            snprintf(err, errn, tr("Not enough memory for the code image."));
             goto out;
         }
         char old_key[17] = "", new_key[17] = "", key_file[340];
@@ -1540,23 +1540,23 @@ static bool copy_in(VfsFile *dst, uint64_t at, const ModFile *f, uint8_t sha[32]
                     size_t errn) {
     VfsFile *src = vfs_open(VFS_SD, f->src, false);
     if (!src) {
-        snprintf(err, errn, "%s could not be opened.", f->src);
+        snprintf(err, errn, tr("%s could not be opened."), f->src);
         return false;
     }
     Sha256 ctx;
     sha256_init(&ctx);
     bool ok = vfs_size(src) == (int64_t)f->size;
-    if (!ok) snprintf(err, errn, "%s changed size while the mods were being built in.", f->src);
+    if (!ok) snprintf(err, errn, tr("%s changed size while the mods were being built in."), f->src);
     for (uint64_t p = 0; ok && p < f->size;) {
         size_t n = f->size - p > CHUNK ? CHUNK : (size_t)(f->size - p);
         size_t got = 0;
         ok = vfs_read(src, (int64_t)p, buf, n, &got) == 0 && got == n && vfs_write(dst, (int64_t)(at + p), buf, n) == 0;
-        if (!ok) snprintf(err, errn, "%s could not be copied into romfs.bin: %s", f->rel, vfs_last_error());
+        if (!ok) snprintf(err, errn, tr("%s could not be copied into romfs.bin: %s"), f->rel, vfs_last_error());
         sha256_update(&ctx, buf, n);
         p += n;
         pg->done += n;
         if (ok && !prog(pg, "Copying the mods' files…")) {
-            snprintf(err, errn, "Stopped.");
+            snprintf(err, errn, tr("Stopped."));
             ok = false;
         }
     }
@@ -1632,7 +1632,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         int64_t size = rf ? vfs_size(rf) : -1;
         uint8_t header[0x50];
         if (!rf || size < 0x50 || !read_at(rf, 0, header, 0x50)) {
-            snprintf(err, errn, "The game's romfs.bin could not be opened: %s", vfs_last_error());
+            snprintf(err, errn, tr("The game's romfs.bin could not be opened: %s"), vfs_last_error());
             goto out;
         }
         uint64_t append_at = (uint64_t)size;
@@ -1648,7 +1648,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         if (free_space >= 0 && (uint64_t)free_space < need + 16 * 1024 * 1024) {
             char a[32];
             fmt_bytes((int64_t)need, a, sizeof(a));
-            snprintf(err, errn, "Not enough free space on the SD card (the mods need about %s).", a);
+            snprintf(err, errn, tr("Not enough free space on the SD card (the mods need about %s)."), a);
             goto out;
         }
         char hex[0xa1];
@@ -1667,20 +1667,20 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         buf = malloc(CHUNK);
         sha = calloc((size_t)g->romfs.n, 32);
         if (!buf || !sha) {
-            snprintf(err, errn, "Not enough memory for the mods.");
+            snprintf(err, errn, tr("Not enough memory for the mods."));
             goto out;
         }
         Prog pg = {cb, 0, 0, 0.02f, 0.8f};
         for (int i = 0; i < g->romfs.n; i++) pg.total += g->romfs.v[i].size;
         uint64_t cursor = plan.data_at;
         if (cursor > (uint64_t)size && !zero_fill(rf, (uint64_t)size, cursor)) {
-            snprintf(err, errn, "romfs.bin could not be written: %s", vfs_last_error());
+            snprintf(err, errn, tr("romfs.bin could not be written: %s"), vfs_last_error());
             goto out;
         }
         for (int i = 0; i < g->romfs.n; i++) {
             if (!zero_fill(rf, cursor, plan.offset[i]) ||
                 !copy_in(rf, plan.offset[i], &g->romfs.v[i], sha[i], buf, &pg, err, errn)) {
-                if (!err[0]) snprintf(err, errn, "romfs.bin could not be written: %s", vfs_last_error());
+                if (!err[0]) snprintf(err, errn, tr("romfs.bin could not be written: %s"), vfs_last_error());
                 goto out;
             }
             cursor = plan.offset[i] + g->romfs.v[i].size;
@@ -1690,13 +1690,13 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         if (!zero_fill(rf, cursor, plan.tables_at) ||
             vfs_write(rf, (int64_t)plan.tables_at, plan.tables, plan.tables_size) != 0 || vfs_flush(rf) != 0 ||
             !sha_region(rf, plan.tables_at, plan.tables_size, got) || memcmp(want, got, 32)) {
-            snprintf(err, errn, "The new RomFS tables could not be written (or did not read back).");
+            snprintf(err, errn, tr("The new RomFS tables could not be written (or did not read back)."));
             goto out;
         }
-        if (cb) cb(0.82f, "Pointing romfs.bin at the mods…");
+        if (cb) cb(0.82f, tr("Pointing romfs.bin at the mods…"));
         header_done = true;
         if (!header_write(rf, plan.new_header)) {
-            snprintf(err, errn, "romfs.bin's header could not be written.");
+            snprintf(err, errn, tr("romfs.bin's header could not be written."));
             goto out;
         }
         pg.done = 0;
@@ -1704,7 +1704,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         pg.to = 0.95f;
         Tables back;
         if (!tables_read(rf, plan.new_header, 0, 0, &back)) {
-            snprintf(err, errn, "romfs.bin's new tables don't read back; the mods were taken off again.");
+            snprintf(err, errn, tr("romfs.bin's new tables don't read back; the mods were taken off again."));
             goto out;
         }
         for (int i = 0; i < g->romfs.n; i++) {
@@ -1724,7 +1724,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         res->added = plan.added;
         res->bytes = (int64_t)(plan.new_size - plan.data_at);
     }
-    if (cb) cb(0.96f, "Building the code mods…");
+    if (cb) cb(0.96f, tr("Building the code mods…"));
     if (!code_apply(exefs, game_dir, &g->modules, &g->stubs, &g->patches, res, changed, sizeof(changed), added,
                     sizeof(added), err, errn))
         goto out;
@@ -1795,7 +1795,7 @@ bool mods_remove(const char *folder, const char *game_dir, char *err, size_t err
         bool reuse = ok && (ours || !memcmp(now, h, 0x50));
         if (ok && ours) ok = header_write(rf, h);
         if (rf) vfs_close(rf);
-        if (!ok) snprintf(err, errn, "romfs.bin's own header could not be written back.");
+        if (!ok) snprintf(err, errn, tr("romfs.bin's own header could not be written back."));
         else {
             char size[32] = "";
             ini_get(ini, "romfs_size", size, sizeof(size));
@@ -1827,7 +1827,7 @@ bool mods_apply(const char *folder, const char *game_dir, uint64_t title_id, con
     memset(res, 0, sizeof(*res));
     err[0] = 0;
     if (mods_built_in(game_dir)) {
-        if (cb) cb(0.01f, "Taking the mods off…");
+        if (cb) cb(0.01f, tr("Taking the mods off…"));
         if (!mods_remove(folder, game_dir, err, errn)) return false;
     }
     Gathered g;
@@ -1893,7 +1893,7 @@ bool mods_code_on(const char *folder, const char *game_dir, uint64_t title_id, c
     char *plain = names ? plain_names(names) : NULL;
     free(names);
     if (!plain) {
-        snprintf(err, errn, "Out of memory.");
+        snprintf(err, errn, tr("Out of memory."));
         return false;
     }
     ModSet set;
@@ -2024,20 +2024,21 @@ static bool put_file(const char *src, const char *dst, uint64_t size, uint8_t *b
     VfsFile *in = src ? vfs_open(VFS_SD, src, false) : NULL;
     VfsFile *out = (in || !src) && vfs_create(VFS_SD, dst, 0) == 0 ? vfs_open(VFS_SD, dst, true) : NULL;
     bool made = out != NULL, ok = (in || !src) && out;
-    if (!ok) snprintf(err, errn, "%s could not be %s: %s", in || !src ? dst : src, in || !src ? "created" : "opened", vfs_last_error());
+    if (!ok) snprintf(err, errn, tr("%s could not be %s: %s"), in || !src ? dst : src,
+                 in || !src ? tr("created") : tr("opened"), vfs_last_error());
     for (uint64_t p = 0; ok && src && p < size;) {
         size_t n = size - p > CHUNK ? CHUNK : (size_t)(size - p), got = 0;
         ok = vfs_read(in, (int64_t)p, buf, n, &got) == 0 && got == n && vfs_write(out, (int64_t)p, buf, n) == 0;
-        if (!ok) snprintf(err, errn, "%s could not be copied: %s", dst, vfs_last_error());
+        if (!ok) snprintf(err, errn, tr("%s could not be copied: %s"), dst, vfs_last_error());
         p += n;
         pg->done += n;
         if (ok && !prog(pg, "Copying the mods' files…")) {
-            snprintf(err, errn, "Stopped.");
+            snprintf(err, errn, tr("Stopped."));
             ok = false;
         }
     }
     if (ok && vfs_flush(out) != 0) {
-        snprintf(err, errn, "%s could not be written: %s", dst, vfs_last_error());
+        snprintf(err, errn, tr("%s could not be written: %s"), dst, vfs_last_error());
         ok = false;
     }
     if (in) vfs_close(in);
@@ -2098,7 +2099,7 @@ bool mods_kaihen_apply(const char *dir, const char *rec_dir, uint64_t title_id, 
                        ModResult *res, char *err, size_t errn) {
     memset(res, 0, sizeof(*res));
     err[0] = 0;
-    if (cb) cb(0.01f, "Taking the old copies out…");
+    if (cb) cb(0.01f, tr("Taking the old copies out…"));
     if (!mods_kaihen_remove(rec_dir, title_id, err, errn)) return false;
     Gathered g;
     if (!gather(title_id, set, NULL, &g, err, errn)) return false;
@@ -2111,11 +2112,11 @@ bool mods_kaihen_apply(const char *dir, const char *rec_dir, uint64_t title_id, 
     char dst[PATH_LEN], first[80] = "";
     int skipped = 0, npatch = 0;
     bool ok = buf != NULL;
-    if (!ok) snprintf(err, errn, "Not enough memory for the mods.");
+    if (!ok) snprintf(err, errn, tr("Not enough memory for the mods."));
     if (ok && free_space >= 0 && (uint64_t)free_space < pg.total + 16 * 1024 * 1024) {
         char a[32];
         fmt_bytes((int64_t)pg.total, a, sizeof(a));
-        snprintf(err, errn, "Not enough free space on the SD card (the mods need about %s).", a);
+        snprintf(err, errn, tr("Not enough free space on the SD card (the mods need about %s)."), a);
         ok = false;
     }
     for (int i = 0; ok && i < g.romfs.n; i++) {
@@ -2158,7 +2159,7 @@ bool mods_kaihen_apply(const char *dir, const char *rec_dir, uint64_t title_id, 
             bool good = read_blob(VFS_SD, f->src, PATCH_MAX, &d, &dn) && pchtxt_parse(d, dn, &p, why, sizeof(why));
             free(d);
             if (!good) {
-                snprintf(err, errn, "The patch %s can't be used: %s.", base, why[0] ? why : "it could not be read");
+                snprintf(err, errn, "The patch %s can't be used: %s.", base, why[0] ? why : tr("it could not be read"));
                 ok = false;
                 break;
             }
@@ -2195,10 +2196,10 @@ bool mods_kaihen_apply(const char *dir, const char *rec_dir, uint64_t title_id, 
         ini_set(&ini, "applied", g.names);
         ok = ok && ini_write(rec_dir, ini);
         free(ini);
-        if (!ok) snprintf(err, errn, "SeedSwap's list of the copied files could not be written.");
+        if (!ok) snprintf(err, errn, tr("SeedSwap's list of the copied files could not be written."));
     } else ok = false;
     if (!ok) {
-        if (!err[0]) snprintf(err, errn, "The mods could not be copied: %s", vfs_last_error());
+        if (!err[0]) snprintf(err, errn, tr("The mods could not be copied: %s"), vfs_last_error());
         kaihen_delete(list.text, title_id);
         app_log("ERROR mods: not copied into kaiHEN's folder: %s", err);
     } else {

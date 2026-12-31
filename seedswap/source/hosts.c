@@ -655,12 +655,12 @@ bool hosts_patch_check(const char *exefs_path, const char *game_dir, uint64_t ho
     *changes = 0;
     if (host == SEEDSOW_TITLE) return true;
     VfsFile *f = vfs_open(VFS_SD, exefs_path, false);
-    if (!f) return say(err, errn, "The game's code image can't be opened.");
+    if (!f) return say(err, errn, tr("The game's code image can't be opened."));
     Pfs x;
     int mi = pfs_open(f, &x) ? pfs_find(&x, "main") : -1;
     uint8_t *main_file = mi >= 0 ? pfs_read(f, &x.e[mi], 256u << 20) : NULL;
     vfs_close(f);
-    if (!main_file) return say(err, errn, "The game's code image has no readable main.");
+    if (!main_file) return say(err, errn, tr("The game's code image has no readable main."));
     size_t main_size = (size_t)x.e[mi].size;
     uint8_t digest[32];
     fsha256(main_file, main_size, digest);

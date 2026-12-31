@@ -1510,7 +1510,7 @@ int home_move_install(HomeWhere from, HomeWhere to, uint64_t app,
             if (R_FAILED(rc)) { r = move_fail("write the game's data", rc); goto rollback; }
             off += (s64)k;
             done += (int64_t)k;
-            if (cb && !cb(total > 0 ? (float)done / (float)total : 1.0f, "Moving the game")) {
+            if (cb && !cb(total > 0 ? (float)done / (float)total : 1.0f, tr("Moving the game"))) {
                 *stopped = true;
                 r = move_fail("move the game (stopped)", 0);
                 goto rollback;

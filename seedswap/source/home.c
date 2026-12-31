@@ -1065,7 +1065,7 @@ static bool undo(uint64_t app, const char *text, bool record, char *err, size_t 
     return ok;
 }
 
-const char *home_where_name(HomeWhere where) { return where == HOME_NAND ? "in system memory" : "on the SD card"; }
+const char *home_where_name(HomeWhere where) { return where == HOME_NAND ? tr("in system memory") : tr("on the SD card"); }
 
 static HomeWhere where_of(const char *ini) {
     HomeInstall h;
@@ -1836,14 +1836,14 @@ static bool pick_donor(const uint8_t *game, size_t gn, uint64_t room, bool s1, b
         return false;
     }
     snprintf(why, whyn,
-             seen ? "None of the Switch 2 hosts SeedSwap knows can sign for this game."
+             seen ? tr("None of the Switch 2 hosts SeedSwap knows can sign for this game.")
                   : plat_signature_source() == SIGSRC_HEN
-                        ? "A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add one in Hosts (-). "
-                          "If SeedSwap still can't read it, turn on signature patches by adding a Switch 1 game to "
-                          "HOME, start the host once and try again."
-                        : "A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add an installed "
-                          "Switch 2 game in Hosts (-) and try again. A game card has to be in the console, and an "
-                          "archived game has to be downloaded again.");
+                        ? tr("A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add one in Hosts (-). "
+                             "If SeedSwap still can't read it, turn on signature patches by adding a Switch 1 game to "
+                             "HOME, start the host once and try again.")
+                        : tr("A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add an installed "
+                             "Switch 2 game in Hosts (-) and try again. A game card has to be in the console, and an "
+                             "archived game has to be downloaded again."));
     return false;
 }
 
@@ -1866,7 +1866,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
     NcaSection s;
     uint64_t at, size, room = 0, size_at = 0;
     uint32_t off, len, doff, dlen;
-    const char *layout = "The game's code section is laid out in a way SeedSwap can't change.";
+    const char *layout = tr("The game's code section is laid out in a way SeedSwap can't change.");
     if (!exefs_file(n, &s, "main.npdm", &at, &size, &room, &size_at) || size < 0x80 || size > 0x4000) {
         snprintf(err, errn, "%s", layout);
         return -1;
@@ -2479,7 +2479,7 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
         *done += (int64_t)romfs;
         memcpy(master, home_prebuild_master(pb), 32);
         if (cb) cb(j->info.bytes ? (float)((double)*done / (double)j->info.bytes) : -1.0f,
-                   "Finishing the prewritten HOME data");
+                   tr("Finishing the prewritten HOME data"));
     } else {
         for (uint64_t pos = 0; ok && pos < romfs;) {
             size_t k = romfs - pos < CHUNK ? (size_t)(romfs - pos) : CHUNK, got = 0;
@@ -3839,7 +3839,7 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
             home_where_name(in.where), p.nids, (long long)p.bytes);
     if (!dlc_pass(app, in.version, paths, npaths, keys, skip, ns, true, &p, info, cb, &done, &stopped, err, errn))
         goto close;
-    if (cb && !cb(1.0f, "Adding the DLC to HOME")) {
+    if (cb && !cb(1.0f, tr("Adding the DLC to HOME"))) {
         stopped = true;
         snprintf(err, errn, tr("Stopped."));
         goto close;

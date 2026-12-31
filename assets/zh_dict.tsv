@@ -1386,3 +1386,99 @@ with its update first.	请先连同其更新一起添加。
 without it on the SD card.	且 SD 卡上不含它。
 write failed	写入失败
 write past the end of %s	写入超出了 %s 的末尾
+Installing: 	正在安装：
+Receiving the .nup	正在接收 .nup
+Stopped by the user.	已由用户停止。
+Add Home (Internal)	添加到 HOME（内置）
+%s\nNot received: the SD card doesn't have room for it.\n	%s\n未收到：SD 卡空间不足。\n
+%s\nNot received: it couldn't be moved to %s.\n	%s\n未收到：无法移动到 %s。\n
+%s\nNot received: the copy stopped before the end.\n	%s\n未收到：复制在完成前已中断。\n
+%s\nReceived. It goes on HOME once nothing else is being sent.\n	%s\n已收到。其他文件传输完成后将添加到 HOME。\n
+Not enough memory to load the game's code.	内存不足，无法加载游戏代码。
+The game's code could not be read from the SD card.	无法从 SD 卡读取游戏代码。
+You stopped Nintendo's patcher. Press X on the game to run it again.	你已停止任天堂的修补程序。在游戏上按 X 可重新运行。
+Not enough free space on the SD card for the patched game.	SD 卡可用空间不足，无法存放修补后的游戏。
+The patched game could not be written (or no longer fits in its exefs.nsp).	无法写入修补后的游戏（或已无法放入 exefs.nsp）。
+The patched game did not read back from the SD card as written.	从 SD 卡回读修补后的游戏与写入内容不符。
+The patched game could not be moved into place.	无法将修补后的游戏移动到指定位置。
+The NUP stream ended before the requested data arrived.	请求的数据到达前，NUP 流已结束。
+The NUP transport wrote data out of order.	NUP 传输写入的数据顺序错乱。
+The game's code image can't be opened.	无法打开游戏代码镜像。
+The game's code image has no readable main.	游戏代码镜像中没有可读的主程序。
+The library holds a newer version of this game. Its save may not load in an older one.	游戏库中已有此游戏的较新版本，存档可能无法在旧版本中读取。
+ The old version stays until the new one is checked, so both have to fit.	 在新版本校验完成前旧版本会保留，因此须同时容纳两者。
+The game uses temporary storage, which a host doesn't have, so in a host it closes at start. On HOME it has its own.	该游戏使用宿主没有的临时存储，在宿主中会启动时关闭；在 HOME 上则有自己的临时存储。
+Writing the code image	正在写入代码镜像
+before its update	更新之前
+%d applied	已应用 %d 项
+none needed	无需修补
+not applied: %s	未应用：%s
+not applied, the patcher file isn't on the SD card	未应用，SD 卡上没有修补程序文件
+Reading the add-on content…	正在读取 DLC…
+This .nup holds a game, not DLC.	此 .nup 包含的是游戏本体，不是 DLC。
+%s: This .nup holds a game, not DLC.	%s：此 .nup 包含的是游戏本体，不是 DLC。
+This add-on content is for the game %016llx, not for this one (%016llx).	此 DLC 属于游戏 %016llx，而非当前游戏（%016llx）。
+The add-on content's ID %016llx is not one of this game's add-on content IDs.	此 DLC 的 ID %016llx 不在该游戏的 DLC ID 列表中。
+%s needs version %u or later of the game; the library holds version %lld. Update the game first (prepare_game.py with the update, or the console converter once it handles updates).	%s 需要版本 %u 或更高的游戏，而游戏库中的版本为 %lld。请先更新游戏（使用 prepare_game.py 合并更新，或等待主机端转换支持更新）。
+%s is already built into this game.	%s 已内置于此游戏中。
+%s is on the card twice; it goes in once.	%s 在卡中出现两次，只会加入一次。
+Checking that the dumps are originals…	正在校验 dump 是否为原版…
+Appending the add-on content to romfs.bin…	正在将 DLC 追加到 romfs.bin…
+Pointing romfs.bin at the new file tables…	正在更新 romfs.bin 的文件表指针…
+Putting the new game image in place…	正在放置新的游戏镜像…
+SD:%s holds other code for this game. Switch it back or move it away first.	SD:%s 中存在此游戏的其他代码，请先切回或移走。
+on the SD card	在 SD 卡上
+Finishing the prewritten HOME data	正在完成预写入的 HOME 数据
+Adding the DLC to HOME	正在向 HOME 添加 DLC
+%s: %s	%s：%s
+open the save	打开存档
+back up the save	备份存档
+read the saved slot	读取已保存的存档槽位
+open the save for writing	打开存档以写入
+write the save	写入存档
+keep the outgoing save	保留原有存档
+store the outgoing save	存放原有存档
+move the game files (journal kept)	移动游戏文件（保留日志）
+Installed	已安装
+Done	完成
+None of the Switch 2 hosts SeedSwap knows can sign for this game.	SeedSwap 已知的 Switch 2 宿主均无法为此游戏签名。
+A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add one in Hosts (-). If SeedSwap still can't read it, turn on signature patches by adding a Switch 1 game to HOME, start the host once and try again.	从 dump 安装的 Switch 2 游戏需要 Switch 2 宿主才能从 HOME 启动。请在「宿主」（-）中添加一个。若 SeedSwap 仍无法读取，可将一款 Switch 1 游戏添加到 HOME 以启用签名补丁，启动一次宿主后重试。
+A Switch 2 game from a dump needs a Switch 2 host to start from HOME. Add an installed Switch 2 game in Hosts (-) and try again. A game card has to be in the console, and an archived game has to be downloaded again.	从 dump 安装的 Switch 2 游戏需要 Switch 2 宿主才能从 HOME 启动。请在「宿主」（-）中添加一款已安装的 Switch 2 游戏后重试。卡带版须插入卡带，已归档的游戏须重新下载。
+Pointing romfs.bin at the mods…	正在更新 romfs.bin 的插件文件表指针…
+Building the code mods…	正在构建代码插件…
+Taking the mods off…	正在移除插件…
+Taking the old copies out…	正在移除旧副本…
+line %d: bad patch bytes	第 %d 行：补丁字节无效
+line %d: the offset is out of range	第 %d 行：偏移超出范围
+it has no @nsobid line	缺少 @nsobid 行
+it writes outside the module (at 0x%llx)	写入位置超出模块范围（0x%llx）
+%s could not be written (or did not read back): %s	无法写入 %s（或回读不符）：%s
+%s could not be moved aside.	无法移开 %s。
+The new %s could not be moved into place.	无法将新的 %s 移动到指定位置。
+The game's exefs.nsp isn't an ExeFS image SeedSwap can read.	游戏的 exefs.nsp 不是 SeedSwap 可读取的 ExeFS 镜像。
+The patch %s can't be used: %s.	补丁 %s 无法使用：%s。
+The mod's %s isn't a module SeedSwap can use.	插件的 %s 不是 SeedSwap 可用的模块。
+The mod's %s doesn't load: %s.	插件的 %s 无法加载：%s。
+The game's %s doesn't load: %s.	游戏的 %s 无法加载：%s。
+The patch %s can't be applied to %s: %s.	补丁 %s 无法应用到 %s：%s。
+The patched %s could not be written.	无法写入修补后的 %s。
+Not enough memory for the new code image.	内存不足，无法生成新的代码镜像。
+%s could not be written.	无法写入 %s。
+Not enough memory for the code image.	内存不足，无法生成代码镜像。
+%s changed size while the mods were being built in.	构建插件期间 %s 的文件大小发生了变化。
+%s could not be copied into romfs.bin: %s	无法将 %s 复制到 romfs.bin：%s
+The game's romfs.bin could not be opened: %s	无法打开游戏的 romfs.bin：%s
+Not enough free space on the SD card (the mods need about %s).	SD 卡可用空间不足（插件约需 %s）。
+romfs.bin could not be written: %s	无法写入 romfs.bin：%s
+The new RomFS tables could not be written (or did not read back).	无法写入新的 RomFS 文件表（或回读不符）。
+romfs.bin's header could not be written.	无法写入 romfs.bin 的文件头。
+romfs.bin's new tables don't read back; the mods were taken off again.	romfs.bin 新文件表回读不符，已再次移除插件。
+romfs.bin's own header could not be written back.	无法写回 romfs.bin 原文件头。
+Out of memory.	内存不足。
+%s could not be %s: %s	%s 无法%s：%s
+created	创建
+opened	打开
+%s could not be copied: %s	无法复制 %s：%s
+SeedSwap's list of the copied files could not be written.	无法写入 SeedSwap 的已复制文件列表。
+The mods could not be copied: %s	无法复制插件：%s
+it could not be read	无法读取

@@ -386,7 +386,7 @@ static int nup_stream_read_impl(void *user, uint64_t off, void *buf, size_t n, b
                 mutexUnlock(&s->mutex);
                 return 0;
             }
-            if (!s->error[0]) fail_locked(s, "The NUP stream ended before the requested data arrived.");
+            if (!s->error[0]) fail_locked(s, tr("The NUP stream ended before the requested data arrived."));
         }
     }
     mutexUnlock(&s->mutex);
@@ -405,7 +405,7 @@ int nup_stream_write(NupStream *s, uint64_t off, const void *buf, size_t n) {
     if (!s || !n) return 0;
     mutexLock(&s->mutex);
     if (off != s->write_pos) {
-        fail_locked(s, "The NUP transport wrote data out of order.");
+        fail_locked(s, tr("The NUP transport wrote data out of order."));
         mutexUnlock(&s->mutex);
         return -1;
     }

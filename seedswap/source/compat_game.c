@@ -338,17 +338,17 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
     size_t main_size = (size_t)x->entries[x->main_index].size;
     main_file = malloc(main_size);
     if (!main_file) {
-        stop(out, game_dir, key, err, errn, "Not enough memory to load the game's code.");
+        stop(out, game_dir, key, err, errn, tr("Not enough memory to load the game's code."));
         goto done;
     }
     for (size_t done = 0; done < main_size;) {
         size_t n = main_size - done > CHUNK ? CHUNK : main_size - done;
         if (!read_at(f, (int64_t)(x->entries[x->main_index].offset + done), main_file + done, n)) {
-            stop(out, game_dir, key, err, errn, "The game's code could not be read from the SD card.");
+            stop(out, game_dir, key, err, errn, tr("The game's code could not be read from the SD card."));
             goto done;
         }
         done += n;
-        if (cb) cb(0.1f * (float)done / (float)main_size, "Reading the game's code…");
+        if (cb) cb(0.1f * (float)done / (float)main_size, tr("Reading the game's code…"));
     }
 
     CompatReport report;
@@ -375,7 +375,7 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
     out->width = report.width;
     snprintf(out->version, sizeof(out->version), "%s", report.version);
     if (status == CMPT_STOPPED) {
-        stop(out, game_dir, key, err, errn, "You stopped Nintendo's patcher. Press X on the game to run it again.");
+        stop(out, game_dir, key, err, errn, tr("You stopped Nintendo's patcher. Press X on the game to run it again."));
         goto done;
     }
     if (status != CMPT_OK) {
@@ -415,17 +415,17 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
         snprintf(part, sizeof(part), "%s.part", exefs_path);
         snprintf(kept, sizeof(kept), "%s/" COMPAT_ORIGINAL, game_dir);
         if (vfs_free_space(VFS_SD) >= 0 && vfs_free_space(VFS_SD) < x->file_size + 16 * 1024 * 1024) {
-            stop(out, game_dir, key, err, errn, "Not enough free space on the SD card for the patched game.");
+            stop(out, game_dir, key, err, errn, tr("Not enough free space on the SD card for the patched game."));
             goto done;
         }
         if (!write_image(f, x, new_main, new_main_size, part, written, cb)) {
             vfs_delete(VFS_SD, part);
-            stop(out, game_dir, key, err, errn, "The patched game could not be written (or no longer fits in its exefs.nsp).");
+            stop(out, game_dir, key, err, errn, tr("The patched game could not be written (or no longer fits in its exefs.nsp)."));
             goto done;
         }
         if (!hash_file(part, x->file_size, read_back, cb) || memcmp(written, read_back, 32)) {
             vfs_delete(VFS_SD, part);
-            stop(out, game_dir, key, err, errn, "The patched game did not read back from the SD card as written.");
+            stop(out, game_dir, key, err, errn, tr("The patched game did not read back from the SD card as written."));
             goto done;
         }
         vfs_close(f);
@@ -435,7 +435,7 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
         if (!moved || vfs_rename(VFS_SD, part, exefs_path) != 0) {
             bool dir = false;
             if (vfs_stat(VFS_SD, exefs_path, &dir, NULL) != 0 && !out->have_original) vfs_rename(VFS_SD, kept, exefs_path);
-            stop(out, game_dir, key, err, errn, "The patched game could not be moved into place.");
+            stop(out, game_dir, key, err, errn, tr("The patched game could not be moved into place."));
             goto done;
         }
         out->have_original = true;
@@ -444,7 +444,7 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
         path_key(exefs_path, new_key);
         save_info(game_dir, out, new_key, report.routine);
         app_log("Nintendo patches applied: %s (%d instructions); the image before is %s", exefs_path, out->changes, kept);
-        if (cb) cb(1.f, "Done");
+        if (cb) cb(1.f, tr("Done"));
         ok = true;
     }
 
