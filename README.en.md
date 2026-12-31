@@ -3,8 +3,8 @@ English | [简体中文](README.md)
 # SeedSwap
 
 > [!IMPORTANT]
-> **Unofficial patched build · `v1.13.0-patched-2`**
-> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-2) (SHA256 `2a57fe3e9d2e40fa64dfaf60b8b05c0b94f34ce5a1a058de2dd38deb01a5d749`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
+> **Unofficial patched build · `v1.13.0-patched-3`**
+> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-3) (SHA256 `979b0a16471f59fe2eb36f594696d23d9a6cacbb618a18890e873cc307c9bdc1`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
 
 ## What this patched build changes (vs. upstream v1.13.0)
 
@@ -20,13 +20,13 @@ English | [简体中文](README.md)
 ### New in this build: runtime Chinese/English UI (`local:` private change)
 
 - At startup, libnx `setInitialize()` / `setGetSystemLanguage()` + `setMakeLanguage()` detects the console language: all `zh-*` locales (Simplified/Chinese, ZHCN/ZHTW) show **Simplified Chinese**, all other locales show English. No toggle — it follows the console language automatically.
-- UI strings go through `tr()` and a binary-searched dictionary (`seedswap/source/i18n_zh.c`, generated from `assets/zh_dict.tsv`); `app_log` diagnostics stay in English.
+- UI strings go through `tr()` and a binary-searched dictionary (`seedswap/source/i18n_zh.c`, generated from `assets/zh_dict.tsv`) sorted in C `strcmp` byte order, covering USB install, direct HOME install, conversion, DLC/patches, VFS and low-level errors; `app_log` diagnostics stay in English.
 - CJK glyphs are generated on demand from Microsoft YaHei by `assets/build_fonts.py` and merged into all 6 font sizes on a shared baseline (punctuation sits at the lower right); `gfx.c` adds per-character CJK line wrapping.
 - To regenerate: `python assets/build_i18n.py && python assets/build_fonts.py`, then build as below.
 
-**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-2` adds the bilingual UI and is an experimental prerelease build.
+**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-3` adds the bilingual UI; `v1.13.0-patched-3` completes low-level and USB install strings and fixes dictionary sorting. Experimental prerelease build.
 
-**Usage**: download `seedswap.nro` from [v1.13.0-patched-2](../../releases/tag/v1.13.0-patched-2) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
+**Usage**: download `seedswap.nro` from [v1.13.0-patched-3](../../releases/tag/v1.13.0-patched-3) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
 
 **Branches**: `main` is byte-for-byte identical to upstream `main` (fast-forward only, no local commits) and is used to submit clean PRs; all four fixes above were submitted as individual upstream PRs, and `my-patched` will converge automatically via rebase once they are merged. The bilingual UI is a private-only change kept at the tip of `my-patched` with `local:` commits and is not submitted upstream.
 

@@ -3,8 +3,8 @@
 # SeedSwap
 
 > [!IMPORTANT]
-> **非官方自用修改版 · `v1.13.0-patched-2`**
-> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复与**运行时中英双语界面**，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-2) 的 `seedswap.nro`（SHA256 `2a57fe3e9d2e40fa64dfaf60b8b05c0b94f34ce5a1a058de2dd38deb01a5d749`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
+> **非官方自用修改版 · `v1.13.0-patched-3`**
+> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复与**运行时中英双语界面**，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-3) 的 `seedswap.nro`（SHA256 `979b0a16471f59fe2eb36f594696d23d9a6cacbb618a18890e873cc307c9bdc1`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
 
 ## 本修改版完善的内容（相对上游 v1.13.0）
 
@@ -20,13 +20,13 @@
 ### 本修改版新增：运行时中英双语界面（`local:` 私有改动）
 
 - 启动时通过 libnx `setInitialize()` / `setGetSystemLanguage()` + `setMakeLanguage()` 检测主机语言：所有 `zh-*`（简体中文、繁体中文、ZHCN/ZHTW）显示**简体中文**，其余语言显示英文；无开关，随主机语言自动切换。
-- 界面文案经 `tr()` + 二分查找字典（`seedswap/source/i18n_zh.c`，由 `assets/zh_dict.tsv` 生成）翻译；日志 `app_log` 保持英文。
+- 界面文案经 `tr()` + 二分查找字典（`seedswap/source/i18n_zh.c`，由 `assets/zh_dict.tsv` 生成）翻译；字典按 C 运行时字节序排序，覆盖 USB 安装、HOME 直装、转换、DLC/插件、VFS 与底层错误等路径；日志 `app_log` 保持英文。
 - CJK 字形由 `assets/build_fonts.py` 基于微软雅黑按需生成并并入 6 套字号图集（统一基线，标点落右下角）；`gfx.c` 增加 CJK 逐字符断行。
 - 复现方式：`python assets/build_i18n.py && python assets/build_fonts.py`，再按下方命令编译。
 
-**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；`v1.13.0-patched-1` 的真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行；`v1.13.0-patched-2` 新增双语界面，为实验性 prerelease 构建。
+**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；`v1.13.0-patched-1` 的真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行；`v1.13.0-patched-3` 新增双语界面；`v1.13.0-patched-3` 补全底层与 USB 安装提示并修正字典排序，为实验性 prerelease 构建。
 
-**使用方式**：从 [v1.13.0-patched-2 Release](../../releases/tag/v1.13.0-patched-2) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
+**使用方式**：从 [v1.13.0-patched-3 Release](../../releases/tag/v1.13.0-patched-3) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
 
 **分支说明**：`main` 与上游 `main` 逐字节一致，只做 fast-forward、不掺入本地改动，用于提交干净 PR；4 项修复均以独立 PR 提交上游，合并后 `my-patched` 会 rebase 自动收敛；双语界面属纯私有改动，集中在 `my-patched` 末端并以 `local:` 开头，不提交上游。
 
