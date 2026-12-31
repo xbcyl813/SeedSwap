@@ -3,8 +3,8 @@
 # SeedSwap
 
 > [!IMPORTANT]
-> **非官方自用修改版 · `v1.13.0-patched-1`**
-> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-1) 的 `seedswap.nro`（SHA256 `1e1687f1d4cba16f3510b27ab757e2478cfc90650105cb759c345ba20622ebf8`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
+> **非官方自用修改版 · `v1.13.0-patched-2`**
+> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复与**运行时中英双语界面**，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-2) 的 `seedswap.nro`（SHA256 `2a57fe3e9d2e40fa64dfaf60b8b05c0b94f34ce5a1a058de2dd38deb01a5d749`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
 
 ## 本修改版完善的内容（相对上游 v1.13.0）
 
@@ -17,11 +17,18 @@
 
 > 若某个游戏的 NUP 物理布局本身非单调，仍会走 `romfs.bin.part` 回退；这类游戏可先用 [NupEditor](https://github.com/xbcyl813/NupEditor) 的「游戏文件重组」输出 `_reordered.nup`（原件不动）再串流安装，即可免回退。
 
-**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行。
+### 本修改版新增：运行时中英双语界面（`local:` 私有改动）
 
-**使用方式**：从 [v1.13.0-patched-1 Release](../../releases/tag/v1.13.0-patched-1) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
+- 启动时通过 libnx `setInitialize()` / `setGetSystemLanguage()` + `setMakeLanguage()` 检测主机语言：所有 `zh-*`（简体中文、繁体中文、ZHCN/ZHTW）显示**简体中文**，其余语言显示英文；无开关，随主机语言自动切换。
+- 界面文案经 `tr()` + 二分查找字典（`seedswap/source/i18n_zh.c`，由 `assets/zh_dict.tsv` 生成）翻译；日志 `app_log` 保持英文。
+- CJK 字形由 `assets/build_fonts.py` 基于微软雅黑按需生成并并入 6 套字号图集（统一基线，标点落右下角）；`gfx.c` 增加 CJK 逐字符断行。
+- 复现方式：`python assets/build_i18n.py && python assets/build_fonts.py`，再按下方命令编译。
 
-**分支说明**：`main` 与上游 `main` 逐字节一致，只做 fast-forward、不掺入本地改动，用于提交干净 PR；上述修复均以独立 PR 提交上游，合并后 `my-patched` 会 rebase 自动收敛。
+**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；`v1.13.0-patched-1` 的真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行；`v1.13.0-patched-2` 新增双语界面，为实验性 prerelease 构建。
+
+**使用方式**：从 [v1.13.0-patched-2 Release](../../releases/tag/v1.13.0-patched-2) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
+
+**分支说明**：`main` 与上游 `main` 逐字节一致，只做 fast-forward、不掺入本地改动，用于提交干净 PR；4 项修复均以独立 PR 提交上游，合并后 `my-patched` 会 rebase 自动收敛；双语界面属纯私有改动，集中在 `my-patched` 末端并以 `local:` 开头，不提交上游。
 
 在 Switch 2 上玩 Switch 1 和 Switch 2 游戏。SeedSwap 可以让它们替代 Seedsow Lullaby 或你已安装的其他游戏运行，也可以把它们连同各自的图标放到 HOME 菜单上。
 
@@ -74,6 +81,7 @@ GitHub Actions 会在每次 push 时构建 `seedswap.nro`，并用 `SHA256SUMS.t
 | 路径 | 说明 |
 |---|---|
 | `seedswap/` | SeedSwap 源码；`plugin/` 是面向 HOME 游戏的 kaiHEN 插件；`standin/` 是回应宿主游戏不允许的服务的模块 |
+| `assets/` | 双语字典（`zh_dict.tsv`）、字典/CJK 字形图集生成脚本与基础字体数据 |
 | `images/` | 上面的截图 |
 | `LOCAL-MAINTENANCE.md` | 本 fork 自用分支维护约定 |
 
@@ -82,7 +90,7 @@ GitHub Actions 会在每次 push 时构建 `seedswap.nro`，并用 `SHA256SUMS.t
 - **GPL-2.0（`LICENSE`）**：除下列部分外的所有内容。
 - **MIT 或公有领域**：`seedswap/source/vendor/stb_image.h`、`seedswap/source/vendor/stb_image_write.h`。
 - **GPL-2.0**：`seedswap/source/vendor/zstd-zbic/`（含 Atmosphère 修改的 Zstandard，见其 `NOTICE`）与 `seedswap/source/vendor/libhaze/`（源自 Atmosphère haze 的 MTP responder 库）。
-- **Ubuntu 字体许可**：`seedswap/source/font_data.c` 与 `seedswap/assets/fonts/`（`licenses/UBUNTU-FONT-LICENCE.txt`）。
+- **Ubuntu 字体许可**：`seedswap/source/font_data.c` 原有拉丁/符号字形与 `seedswap/assets/fonts/`（`licenses/UBUNTU-FONT-LICENCE.txt`）；本 fork 新增的简体中文 CJK 字形由系统字体 Microsoft YaHei 按需渲染生成，仅供自用修改版，请勿并入官方分发。
 - **由工具链编入 NRO**：json-c，MIT（`licenses/JSON-C-LICENCE.txt`）以及 zlib（`licenses/ZLIB-LICENCE.txt`）。
 
 ## 致谢

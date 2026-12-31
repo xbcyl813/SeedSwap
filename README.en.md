@@ -3,8 +3,8 @@ English | [简体中文](README.md)
 # SeedSwap
 
 > [!IMPORTANT]
-> **Unofficial patched build · `v1.13.0-patched-1`**
-> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-1) (SHA256 `1e1687f1d4cba16f3510b27ab757e2478cfc90650105cb759c345ba20622ebf8`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
+> **Unofficial patched build · `v1.13.0-patched-2`**
+> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-2) (SHA256 `2a57fe3e9d2e40fa64dfaf60b8b05c0b94f34ce5a1a058de2dd38deb01a5d749`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
 
 ## What this patched build changes (vs. upstream v1.13.0)
 
@@ -17,11 +17,18 @@ English | [简体中文](README.md)
 
 > If a game's NUP layout is itself non-monotonic, it will still fall back to `romfs.bin.part`; use [NupEditor](https://github.com/xbcyl813/NupEditor) "Game File Reorder" to output a `_reordered.nup` (leaving the original untouched) and stream-install that file to avoid the fallback.
 
-**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others.
+### New in this build: runtime Chinese/English UI (`local:` private change)
 
-**Usage**: download `seedswap.nro` from [v1.13.0-patched-1](../../releases/tag/v1.13.0-patched-1) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
+- At startup, libnx `setInitialize()` / `setGetSystemLanguage()` + `setMakeLanguage()` detects the console language: all `zh-*` locales (Simplified/Chinese, ZHCN/ZHTW) show **Simplified Chinese**, all other locales show English. No toggle — it follows the console language automatically.
+- UI strings go through `tr()` and a binary-searched dictionary (`seedswap/source/i18n_zh.c`, generated from `assets/zh_dict.tsv`); `app_log` diagnostics stay in English.
+- CJK glyphs are generated on demand from Microsoft YaHei by `assets/build_fonts.py` and merged into all 6 font sizes on a shared baseline (punctuation sits at the lower right); `gfx.c` adds per-character CJK line wrapping.
+- To regenerate: `python assets/build_i18n.py && python assets/build_fonts.py`, then build as below.
 
-**Branches**: `main` is byte-for-byte identical to upstream `main` (fast-forward only, no local commits) and is used to submit clean PRs; all fixes above were submitted as individual upstream PRs, and `my-patched` will converge automatically via rebase once they are merged.
+**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-2` adds the bilingual UI and is an experimental prerelease build.
+
+**Usage**: download `seedswap.nro` from [v1.13.0-patched-2](../../releases/tag/v1.13.0-patched-2) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
+
+**Branches**: `main` is byte-for-byte identical to upstream `main` (fast-forward only, no local commits) and is used to submit clean PRs; all four fixes above were submitted as individual upstream PRs, and `my-patched` will converge automatically via rebase once they are merged. The bilingual UI is a private-only change kept at the tip of `my-patched` with `local:` commits and is not submitted upstream.
 
 Play Switch 1 and Switch 2 games on a Switch 2. SeedSwap runs them in place of Seedsow Lullaby or
 another game you have installed, or puts them on the HOME menu with their own icon.
@@ -79,6 +86,7 @@ yourself, see `seedswap/README.md`.
 | Path | What |
 |---|---|
 | `seedswap/` | SeedSwap's source, `plugin/`, its kaiHEN plugin for games on the HOME menu, and `standin/`, the module that answers services a game's host doesn't allow |
+| `assets/` | bilingual dictionary (`zh_dict.tsv`), dictionary/CJK atlas generators, and base font data |
 | `images/` | the screenshots above |
 | `LOCAL-MAINTENANCE.md` | branch conventions for this patched fork |
 
@@ -88,8 +96,10 @@ yourself, see `seedswap/README.md`.
 - **MIT or public domain:** `seedswap/source/vendor/stb_image.h`, `seedswap/source/vendor/stb_image_write.h`.
 - **GPL-2.0:** `seedswap/source/vendor/zstd-zbic/`, Zstandard with Atmosphère's changes (its `NOTICE`), and
   `seedswap/source/vendor/libhaze/`, the MTP responder library derived from Atmosphère's haze.
-- **Ubuntu font licence:** `seedswap/source/font_data.c` and `seedswap/assets/fonts/`
-  (`licenses/UBUNTU-FONT-LICENCE.txt`).
+- **Ubuntu font licence:** the original Latin/symbol glyphs in `seedswap/source/font_data.c` and
+  `seedswap/assets/fonts/` (`licenses/UBUNTU-FONT-LICENCE.txt`). The Simplified Chinese CJK glyphs added
+  by this fork are rendered on demand from Microsoft YaHei for private use only; do not include them in an
+  official distribution.
 - **Built into the NRO from the toolchain:** json-c, MIT (`licenses/JSON-C-LICENCE.txt`), and zlib
   (`licenses/ZLIB-LICENCE.txt`).
 
