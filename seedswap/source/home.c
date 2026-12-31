@@ -13,6 +13,7 @@
 #include "compat/nsofile.h"
 #include "crypto.h"
 #include "hosts.h"
+#include "i18n.h"
 #include "model.h"
 #include "nsp.h"
 #include "nup.h"
@@ -144,7 +145,7 @@ static bool job_target(Job *j, const HomeTarget *t, char *err, size_t errn);
 
 static bool patches_ready(char *err, size_t errn) {
     if (klfs_level() < 1) {
-        snprintf(err, errn, "Games on HOME need kaiHEN's LayeredFS, which isn't on now.");
+        snprintf(err, errn, tr("Games on HOME need kaiHEN's LayeredFS, which isn't on now."));
         return false;
     }
     SigSource src = plat_signature_source();
@@ -157,7 +158,7 @@ static bool patches_ready(char *err, size_t errn) {
         return true;
     }
     if (klfs_level() < 3) {
-        snprintf(err, errn, "Games on HOME need kaiHEN 20261201.1 or newer.");
+        snprintf(err, errn, tr("Games on HOME need kaiHEN 20261201.1 or newer."));
         return false;
     }
     int put = plat_signature_plugin_install();
@@ -165,20 +166,20 @@ static bool patches_ready(char *err, size_t errn) {
     else app_log("ERROR HOME: SD:" SIGCMD_PLUGIN_FILE " could not be written: %s", vfs_last_error());
     bool old_hen = src == SIGSRC_PLUGIN_OLD_HEN || plat_hen_protocol() < 14;
     if (put < 0)
-        snprintf(err, errn, "Games on HOME need SeedSwap's signature patch plugin, which couldn't be put on the "
-                 "SD card (SD:" SIGCMD_PLUGIN_FILE ").");
+        snprintf(err, errn, tr("Games on HOME need SeedSwap's signature patch plugin, which couldn't be put on the "
+                               "SD card (SD:" SIGCMD_PLUGIN_FILE ")."));
     else if (old_hen)
-        snprintf(err, errn, "Games on HOME need kaiHEN 20261201.1 or newer. Update kaiHEN, then restart the "
-                 "console.");
+        snprintf(err, errn, tr("Games on HOME need kaiHEN 20261201.1 or newer. Update kaiHEN, then restart the "
+            "console."));
     else if (src == SIGSRC_PLUGIN_OUTDATED)
-        snprintf(err, errn, "A new build of SeedSwap's signature patch plugin is on the SD card. Restart the "
-                 "console to start it.");
+        snprintf(err, errn, tr("A new build of SeedSwap's signature patch plugin is on the SD card. Restart the "
+            "console to start it."));
     else if (src == SIGSRC_PLUGIN_NO_FS && !put)
-        snprintf(err, errn, "SeedSwap couldn't hand FS's process to its signature patch plugin. Restart the "
-                 "console. If it happens again, see SD:" SIGCMD_STATUS_FILE ".");
+        snprintf(err, errn, tr("SeedSwap couldn't hand FS's process to its signature patch plugin. Restart the "
+                               "console. If it happens again, see SD:" SIGCMD_STATUS_FILE "."));
     else
-        snprintf(err, errn, "Games on HOME need SeedSwap's signature patch plugin. It's on the SD card now: "
-                 "restart the console.");
+        snprintf(err, errn, tr("Games on HOME need SeedSwap's signature patch plugin. It's on the SD card now: "
+            "restart the console."));
     return false;
 }
 
@@ -240,7 +241,7 @@ static int add_item(Job *j, Pkg *p, int entry, const uint8_t id[16], char *err, 
     for (int i = 0; i < j->item_count; i++)
         if (!memcmp(j->items[i].id, id, 16)) return i;
     if (!grow(&j->items, &j->item_cap, j->item_count + 1, sizeof(Item))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return -1;
     }
     Nca n;
@@ -279,7 +280,7 @@ static bool add_meta(Job *j, Pkg *p, const PkgMeta *want, char *err, size_t errn
         uint8_t id[16];
         if (strlen(pe->name) < 32 || !unhex(pe->name, id, 16)) {
             free(c);
-            snprintf(err, errn, "The content list file %s is not named by its ID.", pe->name);
+            snprintf(err, errn, tr("The content list file %s is not named by its ID."), pe->name);
             return false;
         }
         Meta *m = &j->metas[j->meta_count++];
@@ -292,7 +293,7 @@ static bool add_meta(Job *j, Pkg *p, const PkgMeta *want, char *err, size_t errn
         m->key[12] = want->type;
         uint16_t ext = rd16(c + 0xe), records = rd16(c + 0x10);
         if (0x20u + ext + 0x38u * records > size) {
-            snprintf(err, errn, "The content list in %s is cut short.", pe->name);
+            snprintf(err, errn, tr("The content list in %s is cut short."), pe->name);
             return false;
         }
         if ((m->item = add_item(j, p, e, id, err, errn)) < 0) return false;
@@ -305,14 +306,14 @@ static bool add_meta(Job *j, Pkg *p, const PkgMeta *want, char *err, size_t errn
             if (entry < 0) {
                 char name[33];
                 hex(pc.id, 16, name);
-                snprintf(err, errn, "The dump lacks %s.nca, which its content list names; the dump is incomplete.", name);
+                snprintf(err, errn, tr("The dump lacks %s.nca, which its content list names; the dump is incomplete."), name);
                 return false;
             }
             if (add_item(j, p, entry, pc.id, err, errn) < 0) return false;
         }
         return true;
     }
-    snprintf(err, errn, "The content list of %016llx cannot be read from the dump.", (unsigned long long)want->title_id);
+    snprintf(err, errn, tr("The content list of %016llx cannot be read from the dump."), (unsigned long long)want->title_id);
     return false;
 }
 
@@ -320,7 +321,7 @@ static bool job_open(const char *base_path, const char *update_path, const char 
                      size_t errn) {
     memset(j, 0, sizeof(*j));
     if (nup_is_name(base_path) || (update_path && nup_is_name(update_path))) {
-        snprintf(err, errn, "A .nup holds the game's files, not the packages HOME needs. Add it to the library instead.");
+        snprintf(err, errn, tr("A .nup holds the game's files, not the packages HOME needs. Add it to the library instead."));
         return false;
     }
     char *keys = keys_read(keys_path);
@@ -331,7 +332,7 @@ static bool job_open(const char *base_path, const char *update_path, const char 
         if (!paths[i]) continue;
         j->f[i] = vfs_open(VFS_SD, paths[i], false);
         if (!j->f[i]) {
-            snprintf(err, errn, "%s cannot be opened (%s).", base_name(paths[i]), vfs_last_error());
+            snprintf(err, errn, tr("%s cannot be opened (%s)."), base_name(paths[i]), vfs_last_error());
             ok = false;
         } else if (!(j->pkg[i] = pkg_open(vfs_cb, j->f[i], (uint64_t)vfs_size(j->f[i]), keys, e2, sizeof(e2)))) {
             snprintf(err, errn, "%s: %s", base_name(paths[i]), e2);
@@ -347,14 +348,14 @@ static bool job_open(const char *base_path, const char *update_path, const char 
     Pkg *base = j->pkg[0], *upd = j->pkg[1] ? j->pkg[1] : base;
     const PkgMeta *app = pkg_meta(base, META_APPLICATION, 0), *patch = NULL;
     if (!app) {
-        snprintf(err, errn, "%s holds no base game.", base_name(base_path));
+        snprintf(err, errn, tr("%s holds no base game."), base_name(base_path));
         job_close(j);
         return false;
     }
     for (int k = 0; pkg_meta(upd, META_PATCH, k); k++)
         if (pkg_meta(upd, META_PATCH, k)->other_id == app->title_id) patch = pkg_meta(upd, META_PATCH, k);
     if (j->pkg[1] && !patch) {
-        snprintf(err, errn, "%s is not an update for %016llx.", base_name(update_path), (unsigned long long)app->title_id);
+        snprintf(err, errn, tr("%s is not an update for %016llx."), base_name(update_path), (unsigned long long)app->title_id);
         job_close(j);
         return false;
     }
@@ -385,8 +386,8 @@ static bool job_open(const char *base_path, const char *update_path, const char 
         in->bytes += (int64_t)it->size;
         in->converted += it->convert;
         if (it->plain && !it->pkg->have_header_key) {
-            snprintf(err, errn, "This game's files are not encrypted. prod.keys is needed to put them on HOME "
-                                "(SD:/switch/prod.keys).");
+            snprintf(err, errn, tr("This game's files are not encrypted. prod.keys is needed to put them on HOME "
+            "(SD:/switch/prod.keys)."));
             job_close(j);
             return false;
         }
@@ -406,7 +407,7 @@ static bool job_open(const char *base_path, const char *update_path, const char 
             if (read && npdm_acid_key_bits(npdm, nn) == 3072) s2 = true;
             if (!read && s2) {
                 free(npdm);
-                snprintf(err, errn, "The game's main.npdm can't be read.");
+                snprintf(err, errn, tr("The game's main.npdm can't be read."));
                 job_close(j);
                 return false;
             }

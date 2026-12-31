@@ -10,6 +10,7 @@
 
 #include "compat_words.h"
 #include "home.h"
+#include "i18n.h"
 #include "nsp.h"
 #include "pkg.h"
 #include "sigcmd.h"
@@ -387,13 +388,13 @@ const char *lib_kaihen_text(void) { return g_kaihen_text; }
 
 const char *lib_klfs_off(const Library *L) {
     if (L->old_loader_gone)
-        return "SeedSwap removed its old loader (SD:" OLD_LOADER "). Restart the console to turn kaiHEN's "
-               "LayeredFS on.";
+        return tr("SeedSwap removed its old loader (SD:" OLD_LOADER "). Restart the console to turn kaiHEN's "
+                  "LayeredFS on.");
     if (L->old_loader)
-        return "SeedSwap's old loader is still on the SD card and keeps kaiHEN's LayeredFS off. Delete "
-               "SD:" OLD_LOADER " and restart.";
-    return "kaiHEN's LayeredFS isn't on. SeedSwap needs kaiHEN 20261128.1 or newer; "
-           "SD:/kaihen/layeredfs/status.txt says why it's off.";
+        return tr("SeedSwap's old loader is still on the SD card and keeps kaiHEN's LayeredFS off. Delete "
+                  "SD:" OLD_LOADER " and restart.");
+    return tr("kaiHEN's LayeredFS isn't on. SeedSwap needs kaiHEN 20261128.1 or newer; "
+              "SD:/kaihen/layeredfs/status.txt says why it's off.");
 }
 
 const Host *lib_host(const Library *L) { return &L->hs.list[L->host]; }
@@ -1132,7 +1133,7 @@ const char *lib_kaihen_blocker(const Library *L, const KaihenTitle *t) {
     for (int i = 0; i < L->hs.count; i++) {
         const Host *h = &L->hs.list[i];
         if ((h->run & ~0xfffull) != (t->id & ~0xfffull) || !h->overlay_present) continue;
-        snprintf(why, sizeof(why), "%s has a game in it. Switch it back to itself first.", h->name);
+        snprintf(why, sizeof(why), tr("%s has a game in it. Switch it back to itself first."), h->name);
         return why;
     }
     return NULL;
@@ -1153,61 +1154,61 @@ static const char *switch_blocker(const Library *L, int idx, bool moving) {
     static char why[320];
     const Game *g = &L->games[idx];
     const Host *H = lib_host(L);
-    if (!L->host_chosen) return "Choose a host first: press -.";
-    if (g->active) return "This game is already active.";
+    if (!L->host_chosen) return tr("Choose a host first: press -.");
+    if (g->active) return tr("This game is already active.");
     if (!moving && !g->builtin && g->host >= 0) {
-        snprintf(why, sizeof(why), "It's in %s now. Choose that host (-) and switch it to another game first.",
+        snprintf(why, sizeof(why), tr("It's in %s now. Choose that host (-) and switch it to another game first."),
                  L->hs.list[g->host].name);
         return why;
     }
     if (!g->builtin) {
         unsigned hns = (unsigned)(H->run >> 56), gns = (unsigned)(g->title_id >> 56);
         if (H->edition == EDITION_STUCK) {
-            snprintf(why, sizeof(why), "%s starts another version of itself now, so the game in it never runs. Switch "
-                     "%s back to itself first.", H->name, H->name);
+            snprintf(why, sizeof(why), tr("%s starts another version of itself now, so the game in it never runs. Switch "
+            "%s back to itself first."), H->name, H->name);
             return why;
         }
         if (H->edition == EDITION_ASK) {
-            snprintf(why, sizeof(why), "%s has a Switch 2 Edition, and SeedSwap doesn't know yet if that's the version "
-                     "that starts. Hold R while you start it and open SeedSwap from there once.", H->name);
+            snprintf(why, sizeof(why), tr("%s has a Switch 2 Edition, and SeedSwap doesn't know yet if that's the version "
+            "that starts. Hold R while you start it and open SeedSwap from there once."), H->name);
             return why;
         }
         if (!g->title_id && hns != 0x01)
-            return "SeedSwap doesn't know this game's title ID, so it can't go in a Switch 2 host.";
+            return tr("SeedSwap doesn't know this game's title ID, so it can't go in a Switch 2 host.");
         if (g->title_id && gns != hns) {
             if (H->edition == EDITION_S2)
-                snprintf(why, sizeof(why), "%s starts its Switch 2 Edition, so it only runs Switch 2 games.", H->name);
+                snprintf(why, sizeof(why), tr("%s starts its Switch 2 Edition, so it only runs Switch 2 games."), H->name);
             else
-                snprintf(why, sizeof(why), "%s is a Switch %s title, so it only runs Switch %s games.", H->name,
+                snprintf(why, sizeof(why), tr("%s is a Switch %s title, so it only runs Switch %s games."), H->name,
                          hns == 0x01 ? "1" : "2", hns == 0x01 ? "1" : "2");
             return why;
         }
         if (hns == 0x01 && H->edition != EDITION_S1 && lib_is_edition(H->id)) {
-            snprintf(why, sizeof(why), "%s has its Switch 2 Edition installed, which starts instead, so it can't run "
-                     "another game. Choose another host (-).", H->name);
+            snprintf(why, sizeof(why), tr("%s has its Switch 2 Edition installed, which starts instead, so it can't run "
+            "another game. Choose another host (-)."), H->name);
             return why;
         }
     }
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     if (!g->builtin && !H->klfs)
-        return L->hs.klfs_on ? "kaiHEN 20261128 leaves Switch 1 games out. This host needs kaiHEN 20261128.1 or newer."
+        return L->hs.klfs_on ? tr("kaiHEN 20261128 leaves Switch 1 games out. This host needs kaiHEN 20261128.1 or newer.")
                              : lib_klfs_off(L);
     if (!g->builtin && g->parked && !moving && klfs_level() < 3) {
         char romfs[96];
         snprintf(romfs, sizeof(romfs), "%s/%s/romfs.bin", GAMES_DIR, g->id);
         if (klfs_split(romfs))
-            return "On this card the game is stored in parts, which this kaiHEN can't read. It needs a newer kaiHEN "
-                   "or an exFAT card.";
+            return tr("On this card the game is stored in parts, which this kaiHEN can't read. It needs a newer kaiHEN "
+                      "or an exFAT card.");
     }
     bool saveless = !moving && !L->play_user_has_save && switch_own(L, idx);
-    if (!L->play_user_set && !saveless) return "Choose who plays first: Saves tab, Y.";
+    if (!L->play_user_set && !saveless) return tr("Choose who plays first: Saves tab, Y.");
     if (lib_active(L) >= 0 && L->games[lib_active(L)].unknown)
-        return "SeedSwap doesn't know the active game. Pick it in the Library and press A to say which game it is.";
-    if (!g->builtin && !g->parked && !moving) return "This game's files are missing from the SD card.";
+        return tr("SeedSwap doesn't know the active game. Pick it in the Library and press A to say which game it is.");
+    if (!g->builtin && !g->parked && !moving) return tr("This game's files are missing from the SD card.");
     if (uid_protected(&L->play_user) && !saveless)
-        return "The play user can't be used. Pick another in Saves (Y).";
+        return tr("The play user can't be used. Pick another in Saves (Y).");
     if (!L->play_user_has_save && !saveless) {
-        snprintf(why, sizeof(why), "Start %s once on the play user first.", H->name);
+        snprintf(why, sizeof(why), tr("Start %s once on the play user first."), H->name);
         return why;
     }
     return NULL;
@@ -1230,10 +1231,10 @@ const char *lib_move_blocker(const Library *L, int idx) {
     static char why[320];
     const Game *g = &L->games[idx];
     if (g->builtin || g->unknown || g->host < 0 || g->host == L->host || g->host >= L->hs.count)
-        return "This game can't be moved.";
+        return tr("This game can't be moved.");
     const Host *from = &L->hs.list[g->host];
     if (!from->user_save) {
-        snprintf(why, sizeof(why), "The play user has no %s save, so its save can't be taken out.", from->name);
+        snprintf(why, sizeof(why), tr("The play user has no %s save, so its save can't be taken out."), from->name);
         return why;
     }
     return switch_blocker(L, idx, true);
