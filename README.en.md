@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 > [!IMPORTANT]
 > **Unofficial patched build · `v1.13.0-patched-3`**
-> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-3) (SHA256 `979b0a16471f59fe2eb36f594696d23d9a6cacbb618a18890e873cc307c9bdc1`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
+> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-3) (SHA256 `83e4ff72a6911a06721480043e9aa6126d62c456c97ad13c67bc015f5e806e16`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
 
 ## What this patched build changes (vs. upstream v1.13.0)
 
@@ -22,9 +22,10 @@ English | [简体中文](README.md)
 - At startup, libnx `setInitialize()` / `setGetSystemLanguage()` + `setMakeLanguage()` detects the console language: all `zh-*` locales (Simplified/Chinese, ZHCN/ZHTW) show **Simplified Chinese**, all other locales show English. No toggle — it follows the console language automatically.
 - UI strings go through `tr()` and a binary-searched dictionary (`seedswap/source/i18n_zh.c`, generated from `assets/zh_dict.tsv`) sorted in C `strcmp` byte order, covering USB install, direct HOME install, conversion, DLC/patches, VFS and low-level errors; `app_log` diagnostics stay in English.
 - CJK glyphs are generated on demand from Microsoft YaHei by `assets/build_fonts.py` and merged into all 6 font sizes on a shared baseline (punctuation sits at the lower right); `gfx.c` adds per-character CJK line wrapping.
+- MTP storage/device descriptions are converted via `UTF8toUTF16()` in `vendor/libhaze` before being sent as UTF-16LE, so Chinese drive names no longer show as mojibake in Windows.
 - To regenerate: `python assets/build_i18n.py && python assets/build_fonts.py`, then build as below.
 
-**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-3` adds the bilingual UI; `v1.13.0-patched-3` completes low-level and USB install strings and fixes dictionary sorting. Experimental prerelease build.
+**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-3` is an experimental prerelease adding the bilingual UI, completing install-progress strings, fixing dictionary sorting and MTP UTF-16LE drive-name encoding.
 
 **Usage**: download `seedswap.nro` from [v1.13.0-patched-3](../../releases/tag/v1.13.0-patched-3) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
 

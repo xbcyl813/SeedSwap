@@ -9,7 +9,7 @@
 
 > **fork 默认分支为 `my-patched`**（2026-12-28 设定）：便于仓库首页直接显示修改版 README 与 Release；`main` 仍与上游逐字节一致、只做 fast-forward，是提交干净 PR 的基线，不受默认分支切换影响。
 
-当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）+ PR #96（HOME 页图标缓存）+ 末端 `local:` 私有改动（运行时按主机语言自动切换中英界面，不提交上游）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `979b0a16471f59fe2eb36f594696d23d9a6cacbb618a18890e873cc307c9bdc1`（Release `v1.13.0-patched-3`，非官方自用修改版 / 实验性 prerelease）；上一版 `v1.13.0-patched-1`（`1e1687f1...`）已在实机验证。
+当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）+ PR #96（HOME 页图标缓存）+ 末端 `local:` 私有改动（运行时按主机语言自动切换中英界面、补全安装流程提示、MTP 中文盘符名 UTF-16LE 转换，不提交上游）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `83e4ff72a6911a06721480043e9aa6126d62c456c97ad13c67bc015f5e806e16`（Release `v1.13.0-patched-3`，非官方自用修改版 / 实验性 prerelease）；上一版 `v1.13.0-patched-1`（`1e1687f1...`）已在实机验证。
 
 > **私有改动的上游同步注意**：双语改造触碰 `ui.c`、`model.c`、`home.c`、`gfx.c`、`font_data.c` 等核心文件，上游改动合并后 rebase 冲突概率高。它是纯自用功能，不建议提交上游；冲突时优先保 `main`（上游）的代码逻辑，再把 `tr()` 与字典条目按新字符串重新对齐，并用 `assets/build_i18n.py` / `assets/build_fonts.py` 重建。
 
