@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nup_home.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -48,7 +49,7 @@ uint64_t nup_home_bytes(const ConvertPlan *plan) {
 bool nup_home_install(Library *L, ConvertPlan *plan, HomeWhere where, const char *keys_path, const NupHomeStyle *style,
                       ProgressFn cb, HomeInstall *out, char *err, size_t errn) {
     if (!nup_home_can(plan)) {
-        snprintf(err, errn, "This .nup can't go straight onto HOME.");
+        snprintf(err, errn, tr("This .nup can't go straight onto HOME."));
         return false;
     }
     plan->direct = true;

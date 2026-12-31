@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#include "nupkg.h"
+#include "nupkg.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -400,7 +401,7 @@ bool nupkg_stub_program(const uint8_t *code, size_t code_n, uint64_t program_id,
     size_t romfs_size = 0;
     uint8_t *romfs = nupkg_small_romfs(&note, 1, &romfs_size);
     bool ok = romfs && pfs_section(&nca, code, code_n) && ivfc_section(&nca, romfs, romfs_size);
-    if (!ok) snprintf(err, errn, "Not enough memory.");
+    if (!ok) snprintf(err, errn, tr("Not enough memory."));
     if (ok) {
         nca_finish(&nca, NCA_PROGRAM, program_id);
         Mem m = {malloc((size_t)nca.size), 0};
@@ -410,7 +411,7 @@ bool nupkg_stub_program(const uint8_t *code, size_t code_n, uint64_t program_id,
             *out_n = (size_t)nca.size;
         } else {
             free(m.p);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
         }
     }
     nca_free(&nca);
@@ -531,7 +532,7 @@ static uint8_t *make_control(const Nup *n, char name[0x200], const NupHomeStyle 
     for (int k = 0; k < 2 && order[k]; k++) {
         NupControl *m = &meta[k];
         if (!nup_control(n, order[k], m)) {
-            snprintf(err, errn, "The .nup cannot be read.");
+            snprintf(err, errn, tr("The .nup cannot be read."));
             goto done;
         }
         if (!have_nacp && m->nacp.data && m->nacp.size >= NACP_SIZE) {
@@ -624,7 +625,7 @@ static bool file_sink(void *ctx, const void *data, size_t n) {
     Out *o = ctx;
     if (n && vfs_write(o->f, o->at, data, n) != 0) return false;
     o->at += (int64_t)n;
-    if (o->cb && !o->cb((float)((double)o->at / (double)o->total), "Writing the HOME package")) o->stopped = true;
+    if (o->cb && !o->cb((float)((double)o->at / (double)o->total), tr("Writing the HOME package"))) o->stopped = true;
     return !o->stopped;
 }
 
@@ -640,14 +641,14 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
     bool ok = false;
     Nup *n = NULL;
     out_path[0] = 0;
-    if (cb) cb(-1.0f, "Reading the game's code");
+    if (cb) cb(-1.0f, tr("Reading the game's code"));
     VfsFile *out = NULL;
     if (!(n = nup_open(read, user, size, e2, sizeof(e2)))) {
         snprintf(err, errn, "%s", e2);
         goto done;
     }
     if (!nup_base(n)) {
-        snprintf(err, errn, "This .nup is DLC, not a game.");
+        snprintf(err, errn, tr("This .nup is DLC, not a game."));
         goto done;
     }
     const NupTitle *newest = nup_newest(n);
@@ -662,7 +663,7 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
         if (x.game_npdm_size < 0x80 || memcmp(x.game_npdm, "META", 4) != 0 ||
             (uint64_t)aci + 0x18 > x.game_npdm_size || aci_sz < 0x18 ||
             memcmp(x.game_npdm + aci, "ACI0", 4) != 0) {
-            snprintf(err, errn, "The game's main.npdm can't be read.");
+            snprintf(err, errn, tr("The game's main.npdm can't be read."));
             goto done;
         }
         wr64(x.game_npdm + aci + 0x10, app_id);
@@ -672,7 +673,7 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
     if (!stage_image(&x, x.game_npdm, x.game_npdm_size, STAGE_NPDM_PAD, &code, &code_size, err, errn)) goto done;
     stage_exefs_free(&x);
 
-    snprintf(err, errn, "Not enough memory.");
+    snprintf(err, errn, tr("Not enough memory."));
     static const char NOTE[] = "The game's files are in SeedSwap's library copy.\n";
     StagePfsFile note = {"seedswap.txt", (const uint8_t *)NOTE, sizeof(NOTE) - 1};
     if (!(romfs = nupkg_small_romfs(&note, 1, &romfs_size)) || !pfs_section(&nca[0], code, code_size) ||
@@ -726,21 +727,21 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
     if (vfs_free_space(VFS_SD) >= 0 && vfs_free_space(VFS_SD) < 2 * total + (64 << 20)) {
         char need[32];
         fmt_bytes(2 * total + (64 << 20), need, sizeof(need));
-        snprintf(err, errn, "The SD card needs %s free to add this game to HOME.", need);
+        snprintf(err, errn, tr("The SD card needs %s free to add this game to HOME."), need);
         goto done;
     }
     snprintf(out_path, outn, "%s/%016llx.nsp", NUPKG_DIR, (unsigned long long)app_id);
     if (vfs_stat(VFS_SD, out_path, NULL, NULL) == 0) vfs_delete(VFS_SD, out_path);
     if (!mkdirs(VFS_SD, NUPKG_DIR) || vfs_create(VFS_SD, out_path, total) != 0 || !(out = vfs_open(VFS_SD, out_path, true))) {
-        snprintf(err, errn, "%s cannot be written (%s).", out_path, vfs_last_error());
+        snprintf(err, errn, tr("%s cannot be written (%s)."), out_path, vfs_last_error());
         goto done;
     }
     Out o = {out, 0, total, cb, false};
     ok = file_sink(&o, head, ph);
     for (int i = 0; ok && i < 3; i++) ok = nca_emit((const StubNca *)pf[i].data, file_sink, &o);
     ok = ok && vfs_flush(out) == 0;
-    if (o.stopped) snprintf(err, errn, "Stopped.");
-    else if (!ok) snprintf(err, errn, "%s cannot be written (%s).", out_path, vfs_last_error());
+    if (o.stopped) snprintf(err, errn, tr("Stopped."));
+    else if (!ok) snprintf(err, errn, tr("%s cannot be written (%s)."), out_path, vfs_last_error());
     else app_log("HOME: %s made from the .nup: %016llx (src %016llx) v%u (%s) \"%s\", %lld bytes", out_path,
                  (unsigned long long)app_id, (unsigned long long)id, version, display_version, name, (long long)total);
 done:
@@ -762,7 +763,7 @@ bool nupkg_build(const char *nup_path, const NupHomeStyle *style, char *out_path
                  ProgressFn cb, char *err, size_t errn) {
     VfsFile *in = vfs_open(VFS_SD, nup_path, false);
     if (!in) {
-        snprintf(err, errn, "The .nup cannot be opened (%s).", vfs_last_error());
+        snprintf(err, errn, tr("The .nup cannot be opened (%s)."), vfs_last_error());
         return false;
     }
     bool ok = nupkg_build_reader(vfs_cb, in, (uint64_t)vfs_size(in), nup_path, style, out_path, outn, cb, err, errn);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "ncz.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,7 +51,7 @@ static bool raw(Ncz *z, uint64_t off, void *buf, size_t n) {
 }
 
 static bool solid_restart(Ncz *z) {
-    if (!z->ds && !(z->ds = ZSTD_createDStream())) return fail(z, "Not enough memory to decompress the dump.");
+    if (!z->ds && !(z->ds = ZSTD_createDStream())) return fail(z, tr("Not enough memory to decompress the dump."));
     ZSTD_initDStream(z->ds);
     z->in_len = z->in_pos = 0;
     z->in_next = z->body;
@@ -62,20 +63,20 @@ static bool solid_restart(Ncz *z) {
 
 Ncz *ncz_open(NczReadFn read, void *user, uint64_t start, uint64_t size, char *err, size_t errn) {
     Ncz *z = calloc(1, sizeof(Ncz));
-    if (!z) { snprintf(err, errn, "Not enough memory."); return NULL; }
+    if (!z) { snprintf(err, errn, tr("Not enough memory.")); return NULL; }
     z->read = read;
     z->user = user;
     z->start = start;
     z->size = size;
     uint8_t head[16];
     if (!raw(z, NCA_PLAIN, head, 16) || memcmp(head, "NCZSECTN", 8)) {
-        snprintf(err, errn, "A compressed NCA in the dump has no section list; the file is damaged.");
+        snprintf(err, errn, tr("A compressed NCA in the dump has no section list; the file is damaged."));
         free(z);
         return NULL;
     }
     uint64_t count = rd64(head + 8);
     if (!count || count > 100000) {
-        snprintf(err, errn, "A compressed NCA in the dump has a damaged section list.");
+        snprintf(err, errn, tr("A compressed NCA in the dump has a damaged section list."));
         free(z);
         return NULL;
     }
@@ -117,7 +118,7 @@ Ncz *ncz_open(NczReadFn read, void *user, uint64_t start, uint64_t size, char *e
         at = s->offset + s->size;
     }
     if (!ok || !z->nsec) {
-        snprintf(err, errn, "A compressed NCA in the dump has sections this tool does not understand.");
+        snprintf(err, errn, tr("A compressed NCA in the dump has sections this tool does not understand."));
         ncz_close(z);
         return NULL;
     }
@@ -129,7 +130,7 @@ Ncz *ncz_open(NczReadFn read, void *user, uint64_t start, uint64_t size, char *e
         z->nblocks = rd32(bh + 12);
         z->total = rd64(bh + 16);
         if (exponent < 14 || exponent > 32 || !z->nblocks || z->total + NCA_PLAIN != z->nca_size) {
-            snprintf(err, errn, "A compressed NCA in the dump has a damaged block list.");
+            snprintf(err, errn, tr("A compressed NCA in the dump has a damaged block list."));
             ncz_close(z);
             return NULL;
         }
@@ -147,14 +148,14 @@ Ncz *ncz_open(NczReadFn read, void *user, uint64_t start, uint64_t size, char *e
         }
         free(sizes);
         if (!ok || c > size) {
-            snprintf(err, errn, "A compressed NCA in the dump is cut short.");
+            snprintf(err, errn, tr("A compressed NCA in the dump is cut short."));
             ncz_close(z);
             return NULL;
         }
         z->scratch = malloc(z->block_size);
         z->win_off = UINT64_MAX;
         if (!z->scratch) {
-            snprintf(err, errn, "Not enough memory to decompress the dump.");
+            snprintf(err, errn, tr("Not enough memory to decompress the dump."));
             ncz_close(z);
             return NULL;
         }
@@ -162,7 +163,7 @@ Ncz *ncz_open(NczReadFn read, void *user, uint64_t start, uint64_t size, char *e
         z->in = malloc(IN_CHUNK);
         z->win = malloc(WINDOW);
         if (!z->in || !z->win || !solid_restart(z)) {
-            snprintf(err, errn, "Not enough memory to decompress the dump.");
+            snprintf(err, errn, tr("Not enough memory to decompress the dump."));
             ncz_close(z);
             return NULL;
         }
@@ -215,15 +216,15 @@ static bool solid_fill(Ncz *z, uint64_t from, uint64_t until) {
     while (z->win_off + z->win_len < until) {
         if (z->win_len == WINDOW) {
             size_t drop = WINDOW / 2;
-            if (z->win_off + drop > from) return fail(z, "A read from the compressed dump was larger than expected.");
+            if (z->win_off + drop > from) return fail(z, tr("A read from the compressed dump was larger than expected."));
             memmove(z->win, z->win + drop, WINDOW - drop);
             z->win_len -= drop;
             z->win_off += drop;
         }
         if (z->in_pos == z->in_len) {
-            if (z->in_next >= z->size) return fail(z, "The compressed data ends early; the dump is cut short.");
+            if (z->in_next >= z->size) return fail(z, tr("The compressed data ends early; the dump is cut short."));
             size_t k = z->size - z->in_next < IN_CHUNK ? (size_t)(z->size - z->in_next) : IN_CHUNK;
-            if (!raw(z, z->in_next, z->in, k)) return fail(z, "The dump could not be read.");
+            if (!raw(z, z->in_next, z->in, k)) return fail(z, tr("The dump could not be read."));
             z->in_next += k;
             z->in_len = k;
             z->in_pos = 0;
@@ -231,7 +232,7 @@ static bool solid_fill(Ncz *z, uint64_t from, uint64_t until) {
         ZSTD_inBuffer in = {z->in, z->in_len, z->in_pos};
         ZSTD_outBuffer out = {z->win + z->win_len, WINDOW - z->win_len, 0};
         size_t r = ZSTD_decompressStream(z->ds, &out, &in);
-        if (ZSTD_isError(r)) return fail(z, "The compressed data is damaged (zstd could not read it).");
+        if (ZSTD_isError(r)) return fail(z, tr("The compressed data is damaged (zstd could not read it)."));
         z->in_pos = in.pos;
         z->win_len += out.pos;
     }
@@ -243,15 +244,15 @@ static bool block_load(Ncz *z, uint32_t i) {
     size_t want = z->total - at < z->block_size ? (size_t)(z->total - at) : z->block_size;
     uint32_t c = z->block_csize[i];
     if (c == want) {
-        if (!raw(z, z->block_at[i], z->scratch, want)) return fail(z, "The dump could not be read.");
+        if (!raw(z, z->block_at[i], z->scratch, want)) return fail(z, tr("The dump could not be read."));
     } else {
         uint8_t *src = malloc(c ? c : 1);
-        if (!src) return fail(z, "Not enough memory to decompress the dump.");
+        if (!src) return fail(z, tr("Not enough memory to decompress the dump."));
         bool ok = raw(z, z->block_at[i], src, c);
         size_t r = ok ? ZSTD_decompress(z->scratch, want, src, c) : 0;
         free(src);
-        if (!ok) return fail(z, "The dump could not be read.");
-        if (ZSTD_isError(r) || r != want) return fail(z, "A compressed block is damaged (zstd could not read it).");
+        if (!ok) return fail(z, tr("The dump could not be read."));
+        if (ZSTD_isError(r) || r != want) return fail(z, tr("A compressed block is damaged (zstd could not read it)."));
     }
     z->win_off = NCA_PLAIN + at;
     z->win_len = want;
@@ -260,7 +261,7 @@ static bool block_load(Ncz *z, uint32_t i) {
 
 bool ncz_read(Ncz *z, uint64_t off, void *buf, size_t n) {
     uint8_t *out = buf;
-    if (off < NCA_PLAIN || off + n > z->nca_size) return fail(z, "A read outside the compressed NCA.");
+    if (off < NCA_PLAIN || off + n > z->nca_size) return fail(z, tr("A read outside the compressed NCA."));
     if (z->block) {
         while (n) {
             if (z->win_off == UINT64_MAX || off < z->win_off || off >= z->win_off + z->win_len)

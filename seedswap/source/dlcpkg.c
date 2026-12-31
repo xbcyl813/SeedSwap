@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "dlcpkg.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -77,11 +78,10 @@ static void parse_ticket(Ctx *c, const uint8_t *data, size_t n) {
 
 static bool nca_header(Ctx *c, const Pfs0Entry *e, uint8_t header[0xc00]) {
     uint8_t raw[0xc00];
-    if (e->size < 0xc00 || !read_at(c, e->offset, raw, sizeof(raw))) return fail(c, "%s is cut short.", e->name);
+    if (e->size < 0xc00 || !read_at(c, e->offset, raw, sizeof(raw))) return fail(c, tr("%s is cut short."), e->name);
     aes128_xts_decrypt(c->header_key, 0, raw, header, sizeof(raw));
     if (memcmp(header + 0x200, "NCA3", 4))
-        return fail(c, "%s does not decrypt with the header_key in prod.keys: the keys file is wrong or the dump is "
-                       "damaged.", e->name);
+        return fail(c, tr("%s does not decrypt with the header_key in prod.keys: the keys file is wrong or the dump is " "damaged."), e->name);
     return true;
 }
 
@@ -104,20 +104,17 @@ static bool section_key(Ctx *c, const Pfs0Entry *e, const uint8_t *header, uint8
         if (t && t->common) memcpy(title_key, t->title_key, 16);
         else if (!keys_get(c->keys, rights, title_key, 16)) {
             if (!t)
-                return fail(c, "The dump holds no ticket for %s, so it cannot be decrypted. Dump it again with its "
-                               "ticket, or put title.keys from the console that bought it at SD:/switch/title.keys.",
+                return fail(c, tr("The dump holds no ticket for %s, so it cannot be decrypted. Dump it again with its " "ticket, or put title.keys from the console that bought it at SD:/switch/title.keys."),
                             e->name);
             snprintf(c->err, c->errn,
-                     "The dump's ticket is personalised (it belongs to the console with device ID %016llx): its key "
-                     "can only be read on that console. Dump it with a common ticket, or put title.keys from that "
-                     "console at SD:/switch/title.keys.", (unsigned long long)t->device_id);
+                     tr("The dump's ticket is personalised (it belongs to the console with device ID %016llx): its key " "can only be read on that console. Dump it with a common ticket, or put title.keys from that " "console at SD:/switch/title.keys."), (unsigned long long)t->device_id);
             return false;
         }
         snprintf(name, sizeof(name), "titlekek_%02x", gen);
         uint8_t kek[16];
         if (!keys_get(c->keys, name, kek, 16)) {
             memset(title_key, 0, sizeof(title_key));
-            return fail(c, "prod.keys has no %s, which this dump needs. Use a newer keys file from your console.", name);
+            return fail(c, tr("prod.keys has no %s, which this dump needs. Use a newer keys file from your console."), name);
         }
         aes128_ecb_decrypt(kek, title_key, key, 16);
         memset(kek, 0, sizeof(kek));
@@ -125,7 +122,7 @@ static bool section_key(Ctx *c, const Pfs0Entry *e, const uint8_t *header, uint8
         return true;
     }
     static const char *AREAS[] = {"application", "ocean", "system"};
-    if (header[0x207] > 2) return fail(c, "%s uses a key area this tool does not know.", e->name);
+    if (header[0x207] > 2) return fail(c, tr("%s uses a key area this tool does not know."), e->name);
     snprintf(name, sizeof(name), "key_area_key_%s_%02x", AREAS[header[0x207]], gen);
     uint8_t kak[16], area[0x40];
     if (!keys_get(c->keys, name, kak, 16))
@@ -259,14 +256,14 @@ static bool stream_open(const DlcStream *st, Src *src, Section *s, char *err, si
 bool dlcpkg_copy(const DlcPackage *p, DlcReadFn read, void *user, DlcWriteFn write, void *wuser, uint64_t to,
                  uint8_t sha_out[32], DlcProgressFn progress, void *puser, char *err, size_t errn) {
     const DlcStream *st = p->stream;
-    if (!st) { snprintf(err, errn, "This add-on content is held in memory, not read from its dump."); return false; }
+    if (!st) { snprintf(err, errn, tr("This add-on content is held in memory, not read from its dump.")); return false; }
     Ctx *c = calloc(1, sizeof(Ctx));
     size_t per = st->block >= (4u << 20) ? 1 : (4u << 20) / st->block, chunk = per * st->block;
     uint8_t *buf = malloc(chunk);
     Sha256 sha;
     sha256_init(&sha);
     bool ok = c && buf;
-    if (!ok) snprintf(err, errn, "Not enough memory.");
+    if (!ok) snprintf(err, errn, tr("Not enough memory."));
     if (c) { c->read = read; c->user = user; c->size = UINT64_MAX; c->err = err; c->errn = errn; }
     Src src = {read, user};
     Section sec = {0};
@@ -276,21 +273,21 @@ bool dlcpkg_copy(const DlcPackage *p, DlcReadFn read, void *user, DlcWriteFn wri
         size_t n = total - at < chunk ? (size_t)(total - at) : chunk;
         size_t first = (size_t)(at / st->block);
         if (!section_read(c, &st->entry, &sec, &st->aes, st->data_off + at, buf, n)) {
-            snprintf(err, errn, "%s could not be read; the dump is cut short or damaged.", st->entry.name);
+            snprintf(err, errn, tr("%s could not be read; the dump is cut short or damaged."), st->entry.name);
             ok = false;
         } else if (first * 32 > st->hash_size ||
                    !blocks_ok(st->hashes + first * 32, st->hash_size - first * 32, buf, n, st->block)) {
-            snprintf(err, errn, "%s fails its own checksums at byte %llu: the dump is damaged. Dump or download it "
-                     "again.", st->entry.name, (unsigned long long)at);
+            snprintf(err, errn, tr("%s fails its own checksums at byte %llu: the dump is damaged. Dump or download it "
+                     "again."), st->entry.name, (unsigned long long)at);
             ok = false;
         } else if (write(wuser, to + at, buf, n) != 0) {
-            snprintf(err, errn, "The add-on content could not be written to the SD card.");
+            snprintf(err, errn, tr("The add-on content could not be written to the SD card."));
             ok = false;
         } else {
             sha256_update(&sha, buf, n);
             at += n;
             if (progress && !progress(puser, at, total)) {
-                snprintf(err, errn, "Stopped.");
+                snprintf(err, errn, tr("Stopped."));
                 ok = false;
             }
         }
@@ -545,7 +542,7 @@ bool dlcpkg_read(DlcReadFn read, void *user, uint64_t size, const char *keys_tex
                  size_t errn) {
     memset(out, 0, sizeof(*out));
     Ctx *c = calloc(1, sizeof(Ctx));
-    if (!c) { snprintf(err, errn, "Not enough memory."); return false; }
+    if (!c) { snprintf(err, errn, tr("Not enough memory.")); return false; }
     c->read = read;
     c->user = user;
     c->size = size;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nup.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -217,7 +218,7 @@ static bool size_trees(Nup *n, char *err, size_t errn) {
     bool ok = false;
     n->sizes = calloc(n->ndirs, sizeof(*n->sizes));
     if (!parents || !order || !in || !n->sizes) {
-        fail(err, errn, "Not enough memory.");
+        fail(err, errn, tr("Not enough memory."));
         goto done;
     }
     for (uint32_t i = 0; i < n->ndirs; i++) {
@@ -227,8 +228,8 @@ static bool size_trees(Nup *n, char *err, size_t errn) {
             if (v >= nodes || in[v] == i + 1) {
                 char name[128];
                 name_of(n, d, name, sizeof(name));
-                snprintf(err, errn, "The .nup's folder \"%s\" lists %s: the dump is damaged.", name,
-                         v >= nodes ? "a file that isn't there" : "the same file twice");
+                snprintf(err, errn, tr("The .nup's folder \"%s\" lists %s: the dump is damaged."), name,
+                         v >= nodes ? tr("a file that isn't there") : tr("the same file twice"));
                 goto done;
             }
             in[v] = i + 1;
@@ -397,7 +398,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
         uint64_t fsize = rd64(e + 8), off = rd64(e + 16), stored = rd64(e + 24);
         uint8_t codec = e[0x40];
         if (codec > CODEC_LZ4B) {
-            snprintf(err, errn, "The .nup packs files in a way SeedSwap does not read (codec %u).", codec);
+            snprintf(err, errn, tr("The .nup packs files in a way SeedSwap does not read (codec %u)."), codec);
             goto bad;
         }
         if (!name_ok(n, e) || (codec == CODEC_RAW ? stored != fsize : !stored || !fsize) || off > size ||
@@ -431,12 +432,12 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
         const char *lost = x->root >= n->ndirs ? "main" : x->exefs != NUP_NONE && x->exefs >= n->ndirs ? "exefs"
                          : x->romfs != NUP_NONE && x->romfs >= n->ndirs ? "romfs" : NULL;
         if (lost) {
-            snprintf(err, errn, "The .nup's %s folder for %016llx isn't there: the dump is damaged.", lost,
+            snprintf(err, errn, tr("The .nup's %s folder for %016llx isn't there: the dump is damaged."), lost,
                      (unsigned long long)x->title_id);
             goto bad;
         }
         if (n->blob_off[i] > size || n->blob_size[i] > size - n->blob_off[i] || n->blob_size[i] > META_MAX) {
-            snprintf(err, errn, "The .nup's details for %016llx point outside the file: it is cut short or damaged.",
+            snprintf(err, errn, tr("The .nup's details for %016llx point outside the file: it is cut short or damaged."),
                      (unsigned long long)x->title_id);
             goto bad;
         }
@@ -511,7 +512,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
         const NupTitle *x = &n->titles[i], *t = &n->titles[n->newest];
         if (x->update && x->exefs == NUP_NONE && (x->title_id & ~0x800ull) == (t->title_id & ~0x800ull) &&
             x->version > (t->update ? t->version : 0)) {
-            snprintf(err, errn, "The .nup's update v%u has game data but no code (exefs).", x->version);
+            snprintf(err, errn, tr("The .nup's update v%u has game data but no code (exefs)."), x->version);
             goto bad;
         }
     }
@@ -1047,7 +1048,7 @@ bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, 
         fsha256(data, (size_t)size, digest);
         if (memcmp(digest, e + 0x20, 32)) {
             free(data);
-            snprintf(why, sizeof(why), "The game's %s in the .nup fails its checksum: the dump is damaged.", name);
+            snprintf(why, sizeof(why), tr("The game's %s in the .nup fails its checksum: the dump is damaged."), name);
             ok = false;
             break;
         }
@@ -1076,7 +1077,7 @@ bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, 
         uint32_t aci = pn >= 0x80 ? rd32(p + 0x70) : 0, aci_size = pn >= 0x80 ? rd32(p + 0x74) : 0;
         if (pn < 0x80 || memcmp(p, "META", 4) || (uint64_t)aci + aci_size > pn || aci_size < 0x40 ||
             memcmp(p + aci, "ACI0", 4) || rd64(p + aci + 0x10) != program_id) {
-            snprintf(why, sizeof(why), "The game's main.npdm in the .nup does not name this program; the dump is damaged.");
+            snprintf(why, sizeof(why), tr("The game's main.npdm in the .nup does not name this program; the dump is damaged."));
             ok = false;
         }
     }
@@ -1381,7 +1382,7 @@ static bool tick(Progress *p, uint64_t add, const char *phase, uint64_t of_done,
 static void damaged(const Nup *n, const uint8_t *e, const char *what, char *err, size_t errn) {
     char name[128];
     name_of(n, e, name, sizeof(name));
-    snprintf(err, errn, "The game file %s %s.", name, what);
+    snprintf(err, errn, tr("The game file %s %s."), name, what);
 }
 
 typedef struct {
@@ -1565,7 +1566,7 @@ static bool write_image(Nup *n, const Build *b, uint8_t *wbuf, uint8_t *rbuf, Wr
 read_failed:
     return fail(err, errn, "The game data could not be read from the .nup; the file is cut short or damaged.");
 write_failed:
-    snprintf(err, errn, "Writing to the SD card failed (%s).", vfs_last_error());
+    snprintf(err, errn, tr("Writing to the SD card failed (%s)."), vfs_last_error());
     return false;
 stopped:
     return fail(err, errn, "Stopped.");
@@ -1801,7 +1802,7 @@ static bool write_image_multi(Nup *n, MultiOut *outs, Writer *writers, size_t no
         for (size_t i = 0; i < nouts; i++)
             if (!put(&writers[i], 0, outs[i].b.header, DATA_START)) {
                 free(refs); free(desc); ordered_sink_free(os); free(ends);
-                snprintf(err, errn, "Writing the combined RomFS headers failed (%s).", vfs_last_error());
+                snprintf(err, errn, tr("Writing the combined RomFS headers failed (%s)."), vfs_last_error());
                 return false;
             }
     uint64_t copied = 0;
@@ -1895,8 +1896,8 @@ static bool write_image_multi(Nup *n, MultiOut *outs, Writer *writers, size_t no
     }
     if (ordered) {
         if (!ordered_flush(os)) {
-            snprintf(err, errn, "The sequential RomFS output was not monotonic: the NUP's physical order does not "
-                     "match HOME's append-only layout.");
+            snprintf(err, errn, tr("The sequential RomFS output was not monotonic: the NUP's physical order does not "
+                     "match HOME's append-only layout."));
             free(refs); free(desc); ordered_sink_free(os); free(ends);
             return false;
         }
@@ -1907,7 +1908,7 @@ static bool write_image_multi(Nup *n, MultiOut *outs, Writer *writers, size_t no
     for (size_t i = 0; i < nouts; i++) {
         uint64_t data_end = DATA_START + outs[i].b.data_size;
         if (writers[i].next > data_end) {
-            snprintf(err, errn, "The combined RomFS output overran its data area (output %zu: next=%llu end=%llu).", i,
+            snprintf(err, errn, tr("The combined RomFS output overran its data area (output %zu: next=%llu end=%llu)."), i,
                      (unsigned long long)writers[i].next, (unsigned long long)data_end);
             free(refs);
             return false;
@@ -1915,14 +1916,14 @@ static bool write_image_multi(Nup *n, MultiOut *outs, Writer *writers, size_t no
         while (writers[i].next < data_end) {
             size_t gap = data_end - writers[i].next < sizeof(zero) ? (size_t)(data_end - writers[i].next) : sizeof(zero);
             if (!put(&writers[i], writers[i].next, zero, gap)) {
-                snprintf(err, errn, "Writing the combined RomFS data padding failed (%s).", vfs_last_error());
+                snprintf(err, errn, tr("Writing the combined RomFS data padding failed (%s)."), vfs_last_error());
                 free(refs);
                 return false;
             }
         }
         if (!put(&writers[i], data_end, outs[i].b.tail, outs[i].b.tail_size) ||
             writers[i].next != outs[i].b.total) {
-            snprintf(err, errn, "The combined RomFS output has the wrong size (output %zu: next=%llu total=%llu).", i,
+            snprintf(err, errn, tr("The combined RomFS output has the wrong size (output %zu: next=%llu total=%llu)."), i,
                      (unsigned long long)writers[i].next, (unsigned long long)outs[i].b.total);
             free(refs);
             return false;
@@ -1944,13 +1945,13 @@ unpack_failed_multi:
     return false;
 write_failed_multi:
     if (ordered && dry_run)
-        snprintf(err, errn, "HOME needs the RomFS data in physical order; the NUP's layout is not monotonic.");
+        snprintf(err, errn, tr("HOME needs the RomFS data in physical order; the NUP's layout is not monotonic."));
     else
-        snprintf(err, errn, "Writing the combined RomFS output failed (%s).", vfs_last_error());
+        snprintf(err, errn, tr("Writing the combined RomFS output failed (%s)."), vfs_last_error());
     free(refs); free(desc); ordered_sink_free(os); free(ends);
     return false;
 stopped_multi:
-    snprintf(err, errn, "Stopped.");
+    snprintf(err, errn, tr("Stopped."));
     free(refs); free(desc); ordered_sink_free(os); free(ends);
     return false;
 }
@@ -1984,7 +1985,7 @@ static bool nup_romfs_multi_impl(Nup *n, const NupRomfsOutput *outputs, size_t o
     uint8_t *wbuf = dry_run ? NULL : malloc(CHUNK), *rbuf = dry_run ? NULL : malloc(CHUNK);
     if (!dry_run && (!wbuf || !rbuf)) {
         free(wbuf); free(rbuf);
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto done;
     }
     uint64_t total = 0;
@@ -2030,7 +2031,7 @@ bool nup_romfs_multi_monotonic(Nup *n, const NupRomfsOutput *outputs, size_t out
                                    final_header, final_tail, final_tail_at, final_tail_size,
                                    NULL, NULL, err, errn);
     if (!ok && m.bad)
-        snprintf(err, errn, "HOME needs the RomFS data in physical order, but offset %llu would follow %llu.",
+        snprintf(err, errn, tr("HOME needs the RomFS data in physical order, but offset %llu would follow %llu."),
                  (unsigned long long)m.bad_off, (unsigned long long)m.bad_next);
     return ok && m.next == m.limit;
 }
@@ -2070,13 +2071,13 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
     out->patched = t->update;
     vfs_delete(VFS_SD, path);
     if (vfs_create(VFS_SD, path, (int64_t)b.total) != 0) {
-        snprintf(err, errn, "SeedSwap could not create a %.2f GB file on the SD card (%s).", (double)b.total / 1e9,
+        snprintf(err, errn, tr("SeedSwap could not create a %.2f GB file on the SD card (%s)."), (double)b.total / 1e9,
                  vfs_last_error());
         goto done;
     }
     created = true;
     if (!(f = vfs_open(VFS_SD, path, true))) {
-        snprintf(err, errn, "SeedSwap could not open %s for writing (%s).", path, vfs_last_error());
+        snprintf(err, errn, tr("SeedSwap could not open %s for writing (%s)."), path, vfs_last_error());
         goto done;
     }
     if (!(wb = wb_start(wb_vfs_write, f, vfs_last_error, CHUNK))) {
@@ -2092,8 +2093,8 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
     Writer w = {extra ? romfs_fanout_sink : wb_sink, extra ? (void *)&fanout : (void *)wb, 0, 0, &whole, false};
     uint64_t t0 = plat_ms();
     if (!write_image(n, &b, wbuf, rbuf, &w, &pr, err, errn)) {
-        if (fanout.extra_failed) snprintf(err, errn, "Writing the parallel HOME copy failed.");
-        else if (wb_failed(wb)) snprintf(err, errn, "Writing to the SD card failed (%s).", wb_error(wb));
+        if (fanout.extra_failed) snprintf(err, errn, tr("Writing the parallel HOME copy failed."));
+        else if (wb_failed(wb)) snprintf(err, errn, tr("Writing to the SD card failed (%s)."), wb_error(wb));
         goto done;
     }
     if (w.next != b.total) {
@@ -2116,12 +2117,12 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
     uint64_t bad = 0;
     int c = wb_check(wb, wb_vfs_read, f, &bad);
     if (c < 0) {
-        snprintf(err, errn, "Reading the game data back from the SD card failed (%s).", vfs_last_error());
+        snprintf(err, errn, tr("Reading the game data back from the SD card failed (%s)."), vfs_last_error());
         goto done;
     }
     if (c > 0) {
-        snprintf(err, errn, "The game data read back from the SD card differs from what was written (near %.2f GB): the "
-                 "SD card may be damaged.", (double)bad / 1e9);
+        snprintf(err, errn, tr("The game data read back from the SD card differs from what was written (near %.2f GB): the "
+                 "SD card may be damaged."), (double)bad / 1e9);
         goto done;
     }
     out->card_checked = (uint64_t)wb_samples(wb) * WB_SPOT_LEN;
@@ -2131,7 +2132,7 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
     ok = true;
     goto done;
 write_failed:
-    snprintf(err, errn, "Writing to the SD card failed (%s).", wb_failed(wb) ? wb_error(wb) : vfs_last_error());
+    snprintf(err, errn, tr("Writing to the SD card failed (%s)."), wb_failed(wb) ? wb_error(wb) : vfs_last_error());
 done:
     wb_free(wb);
     if (f) vfs_close(f);

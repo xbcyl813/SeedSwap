@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "platform.h"
+#include "i18n.h"
 #include "pkg.h"
 #include "vfs_raw.h"
 #include "sigcmd.h"
@@ -43,7 +44,7 @@ bool plat_init(void) {
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&g_pad);
     Result rc = fsOpenSdCardFileSystem(&g_sd);
-    if (R_FAILED(rc)) { set_err("open SD card", rc); return false; }
+    if (R_FAILED(rc)) { set_err(tr("open SD card"), rc); return false; }
     g_acc_ok = R_SUCCEEDED(accountInitialize(AccountServiceType_Application));
     timeInitialize();
     return true;
@@ -167,7 +168,7 @@ bool plat_poll_stop(void) {
 
 bool plat_now(char *out, size_t n, bool compact) {
     time_t t = time(NULL);
-    if (t < 1600000000) { snprintf(out, n, compact ? "boot%llu" : "time unknown", (unsigned long long)plat_ms()); return false; }
+    if (t < 1600000000) { snprintf(out, n, compact ? "boot%llu" : tr("time unknown"), (unsigned long long)plat_ms()); return false; }
     struct tm tm;
     localtime_r(&t, &tm);
     strftime(out, n, compact ? "%Y%m%dT%H%M%S" : "%Y-%m-%d %H:%M", &tm);
@@ -214,7 +215,7 @@ int pvfs_list(VfsRoot r, const char *dir, VfsEntry **out, int *count) {
     if (!fs) return -1;
     FsDir d;
     Result rc = fsFsOpenDirectory(fs, dir, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &d);
-    if (R_FAILED(rc)) { set_err("open directory", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("open directory"), rc); return -1; }
     s64 n = 0;
     fsDirGetEntryCount(&d, &n);
     if (n <= 0) { fsDirClose(&d); return 0; }
@@ -223,7 +224,7 @@ int pvfs_list(VfsRoot r, const char *dir, VfsEntry **out, int *count) {
     s64 got = 0;
     rc = raw && e ? fsDirRead(&d, &got, (size_t)n, raw) : MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
     fsDirClose(&d);
-    if (R_FAILED(rc)) { free(raw); free(e); set_err("read directory", rc); return -1; }
+    if (R_FAILED(rc)) { free(raw); free(e); set_err(tr("read directory"), rc); return -1; }
     for (s64 i = 0; i < got; i++) {
         snprintf(e[i].name, sizeof(e[i].name), "%s", raw[i].name);
         e[i].is_dir = raw[i].type == FsDirEntryType_Dir;
@@ -238,7 +239,7 @@ int pvfs_list(VfsRoot r, const char *dir, VfsEntry **out, int *count) {
 int pvfs_create(VfsRoot r, const char *path, int64_t size) {
     FsFileSystem *fs = fsys(r);
     Result rc = fs ? fsFsCreateFile(fs, path, size, 0) : MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
-    if (R_FAILED(rc)) { set_err("create file", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("create file"), rc); return -1; }
     return 0;
 }
 
@@ -248,7 +249,7 @@ PVfsFile *pvfs_open(VfsRoot r, const char *path, bool write) {
     PVfsFile *f = calloc(1, sizeof(*f));
     if (!f) return NULL;
     Result rc = fsFsOpenFile(fs, path, write ? (FsOpenMode_Read | FsOpenMode_Write | FsOpenMode_Append) : FsOpenMode_Read, &f->f);
-    if (R_FAILED(rc)) { set_err("open file", rc); free(f); return NULL; }
+    if (R_FAILED(rc)) { set_err(tr("open file"), rc); free(f); return NULL; }
     return f;
 }
 
@@ -275,28 +276,28 @@ int vfs_mkdir(VfsRoot r, const char *path) {
     if (pvfs_stat(r, path, &dir, NULL) == 0) return dir ? 0 : -1;
     FsFileSystem *fs = fsys(r);
     Result rc = fs ? fsFsCreateDirectory(fs, path) : MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
-    if (R_FAILED(rc)) { set_err("create directory", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("create directory"), rc); return -1; }
     return 0;
 }
 
 int pvfs_delete(VfsRoot r, const char *path) {
     FsFileSystem *fs = fsys(r);
     Result rc = fs ? fsFsDeleteFile(fs, path) : MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
-    if (R_FAILED(rc)) { set_err("delete file", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("delete file"), rc); return -1; }
     return 0;
 }
 
 int pvfs_rmtree(VfsRoot r, const char *path) {
     FsFileSystem *fs = fsys(r);
     Result rc = fs ? fsFsDeleteDirectoryRecursively(fs, path) : MAKERESULT(Module_Libnx, LibnxError_NotInitialized);
-    if (R_FAILED(rc)) { set_err("delete directory", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("delete directory"), rc); return -1; }
     return 0;
 }
 
 int pvfs_rename(VfsRoot r, const char *from, const char *to) {
     FsFileSystem *fs = fsys(r);
     bool dir = false;
-    if (!fs || pvfs_stat(r, from, &dir, NULL) != 0) { snprintf(g_err, sizeof(g_err), "rename: %s missing", from); return -1; }
+    if (!fs || pvfs_stat(r, from, &dir, NULL) != 0) { snprintf(g_err, sizeof(g_err), tr("rename: %s missing"), from); return -1; }
     Result rc = dir ? fsFsRenameDirectory(fs, from, to) : fsFsRenameFile(fs, from, to);
     if (R_FAILED(rc)) { set_err("rename", rc); return -1; }
     return 0;
@@ -355,7 +356,7 @@ int save_find_files(uint64_t title, const Uid *uid, const char *const *names, in
     attr.save_data_type = FsSaveDataType_Account;
     FsFileSystem fs;
     Result rc = fsOpenReadOnlySaveDataFileSystem(&fs, FsSaveDataSpaceId_User, &attr);
-    if (R_FAILED(rc)) { set_err("open save (read-only check)", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("open save (read-only check)"), rc); return -1; }
     int hit = 0;
     for (int i = 0; i < n && !hit; i++) {
         char path[96];
@@ -421,7 +422,7 @@ int save_check_files(uint64_t title, const Uid *uid, const char *dir, int depth,
     attr.save_data_type = FsSaveDataType_Account;
     FsFileSystem fs;
     Result rc = fsOpenReadOnlySaveDataFileSystem(&fs, FsSaveDataSpaceId_User, &attr);
-    if (R_FAILED(rc)) { set_err("open save (read-only check)", rc); return -1; }
+    if (R_FAILED(rc)) { set_err(tr("open save (read-only check)"), rc); return -1; }
     SaveWalk w = {&fs, max_bytes, check, ctx, found, fn, 0};
     int hit = walk_save(&w, dir, depth);
     fsFsClose(&fs);
@@ -1119,7 +1120,7 @@ int plat_read_system_patcher(uint8_t **out, size_t *size, char *err, size_t errn
     bool owned = false;
     Result rc = open_loader_root(&ldr, &owned);
     if (R_FAILED(rc)) {
-        snprintf(err, errn, "kaiHEN didn't give SeedSwap access to the system files (0x%x).", rc);
+        snprintf(err, errn, tr("kaiHEN didn't give SeedSwap access to the system files (0x%x)."), rc);
         return -1;
     }
     const struct {
@@ -1137,14 +1138,14 @@ int plat_read_system_patcher(uint8_t **out, size_t *size, char *err, size_t errn
         .out_objects = &code.s);
     if (owned) serviceClose(&ldr);
     if (R_FAILED(rc)) {
-        snprintf(err, errn, "The system's patcher couldn't be opened (0x%x).", rc);
+        snprintf(err, errn, tr("The system's patcher couldn't be opened (0x%x)."), rc);
         return -1;
     }
     FsFile f;
     rc = fsFsOpenFile(&code, "/main", FsOpenMode_Read, &f);
     if (R_FAILED(rc)) {
         fsFsClose(&code);
-        snprintf(err, errn, "The system's patcher has no readable main (0x%x).", rc);
+        snprintf(err, errn, tr("The system's patcher has no readable main (0x%x)."), rc);
         return -1;
     }
     s64 fsize = 0;
@@ -1162,7 +1163,7 @@ int plat_read_system_patcher(uint8_t **out, size_t *size, char *err, size_t errn
     fsFsClose(&code);
     if (!buf || R_FAILED(rc) || done != (size_t)fsize) {
         free(buf);
-        snprintf(err, errn, "The system's patcher couldn't be read (0x%x, %lld bytes).", rc, (long long)fsize);
+        snprintf(err, errn, tr("The system's patcher couldn't be read (0x%x, %lld bytes)."), rc, (long long)fsize);
         return -1;
     }
     *out = buf;
@@ -1659,13 +1660,13 @@ static bool net_up(char *err, size_t errn) {
     if (g_net_up) return true;
     Result rc = socketInitializeDefault();
     if (R_FAILED(rc)) {
-        snprintf(err, errn, "The network could not be started (0x%x).", (unsigned)rc);
+        snprintf(err, errn, tr("The network could not be started (0x%x)."), (unsigned)rc);
         return false;
     }
     rc = sslInitialize(3);
     if (R_FAILED(rc)) {
         socketExit();
-        snprintf(err, errn, "TLS could not be started (0x%x).", (unsigned)rc);
+        snprintf(err, errn, tr("TLS could not be started (0x%x)."), (unsigned)rc);
         return false;
     }
     g_net_up = true;
@@ -1758,7 +1759,7 @@ static bool dns_public(const char *host, struct in_addr *out, char *err, size_t 
             at += len;
         }
     }
-    snprintf(err, errn, "%s could not be looked up (public DNS). Is the console online?", host);
+    snprintf(err, errn, tr("%s could not be looked up (public DNS). Is the console online?"), host);
     return false;
 }
 
@@ -1805,7 +1806,7 @@ static bool https_once(const char *host, const char *path, bool public_dns, NetB
         hints.ai_family = AF_INET;
         hints.ai_socktype = SOCK_STREAM;
         if (getaddrinfo(host, "443", &hints, &res) || !res) {
-            snprintf(err, errn, "%s could not be found. Is the console online?", host);
+            snprintf(err, errn, tr("%s could not be found. Is the console online?"), host);
             return false;
         }
         sa.sin_addr = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
@@ -1819,7 +1820,7 @@ static bool https_once(const char *host, const char *path, bool public_dns, NetB
     }
     if (fd < 0 || !connect_timed(fd, &sa)) {
         if (fd >= 0) close(fd);
-        snprintf(err, errn, "%s could not be reached.", host);
+        snprintf(err, errn, tr("%s could not be reached."), host);
         return false;
     }
     SslContext ctx;
@@ -1840,7 +1841,7 @@ static bool https_once(const char *host, const char *path, bool public_dns, NetB
     if (R_SUCCEEDED(rc)) rc = sslConnectionSetHostName(&c, host, (u32)strlen(host));
     if (R_SUCCEEDED(rc)) rc = sslConnectionDoHandshake(&c, NULL, NULL, NULL, 0);
     if (R_FAILED(rc)) {
-        snprintf(err, errn, "A secure connection to %s failed (0x%x).", host, (unsigned)rc);
+        snprintf(err, errn, tr("A secure connection to %s failed (0x%x)."), host, (unsigned)rc);
     } else {
         char req[4096];
         int rl = snprintf(req, sizeof(req),
@@ -1863,23 +1864,23 @@ static bool https_once(const char *host, const char *path, bool public_dns, NetB
             }
             if (!got) break;
             if (raw->n + got > max + 65536) {
-                snprintf(err, errn, "The answer from %s is too large.", host);
+                snprintf(err, errn, tr("The answer from %s is too large."), host);
                 raw->n = 0;
                 break;
             }
             if (!netbuf_put(raw, chunk, got)) {
-                snprintf(err, errn, "Not enough memory for the answer from %s.", host);
+                snprintf(err, errn, tr("Not enough memory for the answer from %s."), host);
                 raw->n = 0;
                 break;
             }
             if (!https_report(raw, max, progress, user)) {
-                snprintf(err, errn, "Stopped.");
+                snprintf(err, errn, tr("Stopped."));
                 raw->n = 0;
                 break;
             }
         }
         ok = raw->n > 0;
-        if (!ok && !err[0]) snprintf(err, errn, "%s sent nothing back.", host);
+        if (!ok && !err[0]) snprintf(err, errn, tr("%s sent nothing back."), host);
     }
     if (have_conn) {
         if (sslfd >= 0) close(sslfd);
@@ -1919,12 +1920,12 @@ bool plat_https_get(const char *url, uint8_t **out, size_t *n, size_t max, Https
     snprintf(cur, sizeof(cur), "%s", url);
     for (int hop = 0; hop < 8; hop++) {
         if (!split_url(cur, host, sizeof(host), path, sizeof(path))) {
-            snprintf(err, errn, "Not an https:// address: %.80s", cur);
+            snprintf(err, errn, tr("Not an https:// address: %.80s"), cur);
             return false;
         }
         int policy = titleinfo_host_policy(host, path);
         if (policy == TITLEINFO_HOST_REFUSED) {
-            snprintf(err, errn, "Refused: %s%.60s is not the store page or its image.", host, path);
+            snprintf(err, errn, tr("Refused: %s%.60s is not the store page or its image."), host, path);
             return false;
         }
         NetBuf raw = {0};
@@ -1937,7 +1938,7 @@ bool plat_https_get(const char *url, uint8_t **out, size_t *n, size_t max, Https
         int status = 0;
         if (!hend || sscanf((char *)raw.p, "HTTP/%*d.%*d %d", &status) != 1) {
             free(raw.p);
-            snprintf(err, errn, "%s gave an answer that is not HTTP.", host);
+            snprintf(err, errn, tr("%s gave an answer that is not HTTP."), host);
             return false;
         }
         hend[2] = 0;
@@ -1954,7 +1955,7 @@ bool plat_https_get(const char *url, uint8_t **out, size_t *n, size_t max, Https
         }
         if (status != 200) {
             free(raw.p);
-            snprintf(err, errn, "%s answered %d.", host, status);
+            snprintf(err, errn, tr("%s answered %d."), host, status);
             return false;
         }
         NetBuf res = {0};
@@ -1987,14 +1988,14 @@ bool plat_https_get(const char *url, uint8_t **out, size_t *n, size_t max, Https
         free(raw.p);
         if (!ok || !res.n) {
             free(res.p);
-            snprintf(err, errn, "The answer from %s is cut short or too large.", host);
+            snprintf(err, errn, tr("The answer from %s is cut short or too large."), host);
             return false;
         }
         *out = res.p;
         *n = res.n;
         return true;
     }
-    snprintf(err, errn, "Too many redirects from %s.", url);
+    snprintf(err, errn, tr("Too many redirects from %s."), url);
     return false;
 }
 

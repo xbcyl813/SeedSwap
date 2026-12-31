@@ -620,12 +620,12 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
     char *t = read_text(VFS_SD, path, 64 * 1024);
     HomeInstall in;
     if (!t || !parse_install(t, &in)) {
-        snprintf(err, errn, "SeedSwap did not install %016llx, so it does not move it.", (unsigned long long)app);
+        snprintf(err, errn, tr("SeedSwap did not install %016llx, so it does not move it."), (unsigned long long)app);
         free(t);
         return false;
     }
     if (!in.complete) {
-        snprintf(err, errn, "Its install didn't finish. Remove it from HOME first.");
+        snprintf(err, errn, tr("Its install didn't finish. Remove it from HOME first."));
         free(t);
         return false;
     }
@@ -657,7 +657,7 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
         ok = ok && ki == nk && ci == nc;
     }
     if (!ok) {
-        snprintf(err, errn, "Its install list cannot be read.");
+        snprintf(err, errn, tr("Its install list cannot be read."));
         goto done;
     }
     int64_t free_bytes = -1;
@@ -666,17 +666,17 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
         char need[32], have[32];
         fmt_bytes(in.bytes + HOME_SPARE, need, sizeof(need));
         fmt_bytes(free_bytes, have, sizeof(have));
-        snprintf(err, errn, "It needs %s %s; %s is free.", need, home_where_name(to), have);
+        snprintf(err, errn, tr("It needs %s %s; %s is free."), need, home_where_name(to), have);
         goto done;
     }
     if (!(orig = malloc(strlen(t) + 1))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto done;
     }
     strcpy(orig, t);
     ini_text_set(&t, "where", to == HOME_NAND ? "nand" : "sd");
     if (!write_text(VFS_SD, path, t)) {
-        snprintf(err, errn, "Its install list could not be written (%s).", vfs_last_error());
+        snprintf(err, errn, tr("Its install list could not be written (%s)."), vfs_last_error());
         write_text(VFS_SD, path, orig);
         goto done;
     }
@@ -688,7 +688,7 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
         if (!write_text(VFS_SD, path, orig))
             app_log("ERROR HOME: %016llx: its install list could not be put back (%s)",
                     (unsigned long long)app, vfs_last_error());
-        snprintf(err, errn, "%s", r ? home_last_error() : "Stopped.");
+        snprintf(err, errn, "%s", r ? home_last_error() : tr("Stopped."));
         goto done;
     }
     if (out && !parse_install(t, out)) memset(out, 0, sizeof(*out));
@@ -723,7 +723,7 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
     bool ok = sizes && stubs && buf;
     uint64_t total = 0;
     if (!ok) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto done;
     }
     keys = keys_read(keys_path);
@@ -732,20 +732,20 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
     for (int i = 0; i < ncontents && ok; i++) {
         int64_t s = 0;
         if (home_content_size(contents[i], &s) || s <= 0) {
-            snprintf(err, errn, "The game's installed data can't be read (%s).", home_last_error());
+            snprintf(err, errn, tr("The game's installed data can't be read (%s)."), home_last_error());
             ok = false;
             break;
         }
         size_t head_n = (uint64_t)s < sizeof(head) ? (size_t)s : sizeof(head);
         if (home_content_read(contents[i], 0, head, head_n)) {
-            snprintf(err, errn, "The game's installed data can't be read (%s).", home_last_error());
+            snprintf(err, errn, tr("The game's installed data can't be read (%s)."), home_last_error());
             ok = false;
             break;
         }
         const uint8_t *h = head;
         if (head_n == sizeof(head) && memcmp(head + 0x200, "NCA3", 4)) {
             if (!have_header) {
-                snprintf(err, errn, "prod.keys is needed for the game's data.");
+                snprintf(err, errn, tr("prod.keys is needed for the game's data."));
                 ok = false;
                 break;
             }
@@ -768,7 +768,7 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
     snprintf(out, outn, "%s/%016llx.move.nsp", NUPKG_DIR, (unsigned long long)app);
     if (vfs_stat(VFS_SD, out, NULL, NULL) == 0) vfs_delete(VFS_SD, out);
     if (!mkdirs(VFS_SD, NUPKG_DIR) || vfs_create(VFS_SD, out, (int64_t)(header + total)) != 0) {
-        snprintf(err, errn, "%s can't be written (%s).", out, vfs_last_error());
+        snprintf(err, errn, tr("%s can't be written (%s)."), out, vfs_last_error());
         vfs_delete(VFS_SD, out);
         ok = false;
         goto done;
@@ -776,7 +776,7 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
     VfsFile *f = vfs_open(VFS_SD, out, true);
     uint8_t *hdr = calloc(1, header);
     if (!f || !hdr) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         if (f) vfs_close(f);
         free(hdr);
         vfs_delete(VFS_SD, out);
@@ -806,7 +806,7 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
     for (int i = 0; i < ncontents && ok; i++) {
         if (stubs[i]) {
             if (vfs_write(f, (int64_t)data_at, stubs[i], (size_t)sizes[i]) != 0) {
-                snprintf(err, errn, "The package can't be written (%s).", vfs_last_error());
+                snprintf(err, errn, tr("The package can't be written (%s)."), vfs_last_error());
                 ok = false;
                 break;
             }
@@ -814,12 +814,12 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
             for (uint64_t off = 0; off < sizes[i];) {
                 size_t k = sizes[i] - off < CHUNK ? (size_t)(sizes[i] - off) : CHUNK;
                 if (home_content_read(contents[i], (int64_t)off, buf, k)) {
-                    snprintf(err, errn, "The game's installed data can't be read (%s).", home_last_error());
+                    snprintf(err, errn, tr("The game's installed data can't be read (%s)."), home_last_error());
                     ok = false;
                     break;
                 }
                 if (vfs_write(f, (int64_t)(data_at + off), buf, k) != 0) {
-                    snprintf(err, errn, "The package can't be written (%s).", vfs_last_error());
+                    snprintf(err, errn, tr("The package can't be written (%s)."), vfs_last_error());
                     ok = false;
                     break;
                 }
@@ -827,13 +827,13 @@ static bool move_package(uint64_t app, const uint8_t (*contents)[16], int nconte
             }
         }
         data_at += sizes[i];
-        if (ok && cb && !cb(total ? (float)(data_at - header) / (float)total : 1.0f, "Preparing the move")) {
-            snprintf(err, errn, "Stopped.");
+        if (ok && cb && !cb(total ? (float)(data_at - header) / (float)total : 1.0f, tr("Preparing the move"))) {
+            snprintf(err, errn, tr("Stopped."));
             ok = false;
         }
     }
     if (ok && vfs_flush(f) != 0) {
-        snprintf(err, errn, "The package can't be written (%s).", vfs_last_error());
+        snprintf(err, errn, tr("The package can't be written (%s)."), vfs_last_error());
         ok = false;
     }
     vfs_close(f);
@@ -857,7 +857,7 @@ static bool exefs_with_room(uint64_t app, const uint8_t *pfs, size_t n, uint8_t 
     size_t needed = 0;
     int count = pfs0_parse(pfs, n, n, e, STAGE_MAX_FILES + 2, &needed);
     if (count <= 0) {
-        snprintf(err, errn, "The game's code section can't be read.");
+        snprintf(err, errn, tr("The game's code section can't be read."));
         return false;
     }
     StageExefs x;
@@ -871,7 +871,7 @@ static bool exefs_with_room(uint64_t app, const uint8_t *pfs, size_t n, uint8_t 
             continue;
         }
         if (x.count >= STAGE_MAX_FILES) {
-            snprintf(err, errn, "The game's code section has too many files.");
+            snprintf(err, errn, tr("The game's code section has too many files."));
             return false;
         }
         snprintf(x.files[x.count].name, sizeof(x.files[x.count].name), "%s", e[i].name);
@@ -880,7 +880,7 @@ static bool exefs_with_room(uint64_t app, const uint8_t *pfs, size_t n, uint8_t 
         x.count++;
     }
     if (!npdm || !npdm_n) {
-        snprintf(err, errn, "The game's code section has no main.npdm.");
+        snprintf(err, errn, tr("The game's code section has no main.npdm."));
         return false;
     }
     uint8_t *npdm_copy = NULL;
@@ -890,7 +890,7 @@ static bool exefs_with_room(uint64_t app, const uint8_t *pfs, size_t n, uint8_t 
             uint64_t prog = rd64(npdm + aci + 0x10), app_base = app & ~0xfffull;
             if ((prog >> 56) == 0x04 && prog != app_base && (prog & ~0xfffull) == app_base) {
                 if (!(npdm_copy = malloc(npdm_n))) {
-                    snprintf(err, errn, "Not enough memory.");
+                    snprintf(err, errn, tr("Not enough memory."));
                     return false;
                 }
                 memcpy(npdm_copy, npdm, npdm_n);
@@ -922,12 +922,12 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
     char *t = read_text(VFS_SD, path, 64 * 1024);
     HomeInstall in;
     if (!t || !parse_install(t, &in)) {
-        snprintf(err, errn, "SeedSwap did not install %016llx, so it does not move it.", (unsigned long long)app);
+        snprintf(err, errn, tr("SeedSwap did not install %016llx, so it does not move it."), (unsigned long long)app);
         free(t);
         return false;
     }
     if (!in.complete) {
-        snprintf(err, errn, "Its install didn't finish. Remove it from HOME first.");
+        snprintf(err, errn, tr("Its install didn't finish. Remove it from HOME first."));
         free(t);
         return false;
     }
@@ -938,7 +938,7 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
     }
     int64_t rs = -1;
     if (!exefs || !romfs || vfs_stat(VFS_SD, exefs, NULL, NULL) || vfs_stat(VFS_SD, romfs, NULL, &rs) || rs <= 0) {
-        snprintf(err, errn, "Its game files aren't in SeedSwap's library copy. Add it to HOME again from its dump.");
+        snprintf(err, errn, tr("Its game files aren't in SeedSwap's library copy. Add it to HOME again from its dump."));
         free(t);
         return false;
     }
@@ -946,7 +946,7 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
     for (const char *l = t; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL)
         if (!strncmp(l, "content=", 8)) nc++;
     if (nc <= 0 || nc > 64) {
-        snprintf(err, errn, "Its install list can't be read.");
+        snprintf(err, errn, tr("Its install list can't be read."));
         free(t);
         return false;
     }
@@ -963,7 +963,7 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
         ok = ok && ci == nc;
     }
     if (!ok) {
-        snprintf(err, errn, "Its install list cannot be read.");
+        snprintf(err, errn, tr("Its install list cannot be read."));
         free(contents);
         free(t);
         return false;
@@ -971,7 +971,7 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
     void *code = NULL;
     size_t code_n = 0;
     if (!read_blob(VFS_SD, exefs, STAGE_EXEFS_MAX, &code, &code_n)) {
-        snprintf(err, errn, "The game's library code can't be read (%s).", vfs_last_error());
+        snprintf(err, errn, tr("The game's library code can't be read (%s)."), vfs_last_error());
         free(contents);
         free(t);
         return false;
@@ -990,7 +990,7 @@ bool home_move_full(uint64_t app, HomeWhere to, const char *exefs, const char *r
     char pkg[SS_PATH_MAX + 64];
     pkg[0] = 0;
     if (home_open(in.where)) {
-        snprintf(err, errn, "The game's installed data can't be opened (%s).", home_last_error());
+        snprintf(err, errn, tr("The game's installed data can't be opened (%s)."), home_last_error());
         free(code);
         free(contents);
         free(t);
@@ -1026,11 +1026,11 @@ static bool undo(uint64_t app, const char *text, bool record, char *err, size_t 
     err[0] = 0;
 #define FAIL(...) do { if (ok) snprintf(err, errn, __VA_ARGS__); ok = false; } while (0)
     if (record && home_record_exists(app) == 1 && home_record_delete(app))
-        FAIL("The HOME entry could not be removed (%s).", home_last_error());
+        FAIL(tr("The HOME entry could not be removed (%s)."), home_last_error());
     int nc = 0;
     uint8_t *c = record ? ini_records(text, "console=", &nc) : NULL;
     if (nc && home_record_push_with(app, NULL, 0, (const uint8_t (*)[24])c, nc))
-        FAIL("The game's own HOME entry could not be put back (%s).", home_last_error());
+        FAIL(tr("The game's own HOME entry could not be put back (%s)."), home_last_error());
     else if (nc)
         app_log("HOME: %016llx: the console's own HOME entry put back (%d part%s)", (unsigned long long)app, nc,
                 nc == 1 ? "" : "s");
@@ -1074,7 +1074,7 @@ static HomeWhere where_of(const char *ini) {
 
 static bool open_where(HomeWhere where, char *err, size_t errn) {
     if (!home_open(where)) return true;
-    snprintf(err, errn, "The console's title storage %s cannot be opened (%s).", home_where_name(where),
+    snprintf(err, errn, tr("The console's title storage %s cannot be opened (%s)."), home_where_name(where),
              home_last_error());
     return false;
 }
@@ -1083,9 +1083,9 @@ bool home_where_ready(HomeWhere where, int64_t *free_bytes, char *err, size_t er
     *free_bytes = -1;
     if (home_open(where)) {
         app_log("HOME: no installs %s (%s)", home_where_name(where), home_last_error());
-        if (where == HOME_SD) snprintf(err, errn, "Games can't be installed on this SD card. On Switch 2 only a microSD "
-                                       "Express card can hold them.");
-        else snprintf(err, errn, "System memory can't be opened for installing (%s).", home_last_error());
+        if (where == HOME_SD) snprintf(err, errn, tr("Games can't be installed on this SD card. On Switch 2 only a microSD "
+                                       "Express card can hold them."));
+        else snprintf(err, errn, tr("System memory can't be opened for installing (%s)."), home_last_error());
         return false;
     }
     *free_bytes = home_free_space();
@@ -1099,7 +1099,7 @@ bool home_remove(uint64_t app, char *err, size_t errn) {
     ini_path(app, path, sizeof(path));
     char *t = read_text(VFS_SD, path, 64 * 1024);
     if (!t) {
-        snprintf(err, errn, "SeedSwap did not install %016llx, so it does not remove it.", (unsigned long long)app);
+        snprintf(err, errn, tr("SeedSwap did not install %016llx, so it does not remove it."), (unsigned long long)app);
         return false;
     }
     if (!open_where(where_of(t), err, errn)) {
@@ -1111,7 +1111,7 @@ bool home_remove(uint64_t app, char *err, size_t errn) {
     home_close();
     free(t);
     if (ok && vfs_delete(VFS_SD, path)) {
-        snprintf(err, errn, "%s could not be deleted (%s).", path, vfs_last_error());
+        snprintf(err, errn, tr("%s could not be deleted (%s)."), path, vfs_last_error());
         return false;
     }
     if (ok) {
@@ -1129,7 +1129,7 @@ static int fix_header(const Nca *n, uint8_t h[0xc00], char *err, size_t errn) {
         snprintf(name, sizeof(name), "key_area_key_application_%02x", generation(h));
         uint8_t kak[16], area[0x40] = {0};
         if (!keys_get(n->pkg->keys, name, kak, 16)) {
-            snprintf(err, errn, "prod.keys has no %s, which this game needs.", name);
+            snprintf(err, errn, tr("prod.keys has no %s, which this game needs."), name);
             return -1;
         }
         memcpy(area + 0x20, n->key, 16);
@@ -1493,7 +1493,7 @@ static uint8_t *control_icon(Nca *n, const uint8_t *icon, size_t icon_n, size_t 
     *what = 0;
     Tree t;
     if (!tree_open(n, &t)) {
-        snprintf(why, whyn, "its control data is laid out in a way SeedSwap doesn't rebuild");
+        snprintf(why, whyn, tr("its control data is laid out in a way SeedSwap doesn't rebuild"));
         return NULL;
     }
     size_t img_n = (size_t)t.size[t.levels - 1];
@@ -1502,7 +1502,7 @@ static uint8_t *control_icon(Nca *n, const uint8_t *icon, size_t icon_n, size_t 
     char names[CONTROL_FILES][64];
     int count = 0, icons = 0;
     uint64_t fmo = 0, fms = 0, fdo = 0;
-    snprintf(why, whyn, "its control data can't be read");
+    snprintf(why, whyn, tr("its control data can't be read"));
     if (!img || img_n < 0x50 || rd64(img) != 0x50) goto done;
     fmo = rd64(img + 0x38);
     fms = rd64(img + 0x40);
@@ -1523,7 +1523,7 @@ static uint8_t *control_icon(Nca *n, const uint8_t *icon, size_t icon_n, size_t 
             continue;
         }
         if (parent != want_parent || nlen >= sizeof(names[0]) || count == CONTROL_FILES) {
-            snprintf(why, whyn, "its control data holds files SeedSwap doesn't rebuild");
+            snprintf(why, whyn, tr("its control data holds files SeedSwap doesn't rebuild"));
             goto done;
         }
         memcpy(names[count], m + 0x20, nlen);
@@ -1563,10 +1563,10 @@ static uint8_t *control_icon(Nca *n, const uint8_t *icon, size_t icon_n, size_t 
         }
     }
     if (!nacp || !icons) {
-        snprintf(why, whyn, "its control data has no %s", nacp ? "icon" : "control.nacp");
+        snprintf(why, whyn, tr("its control data has no %s"), nacp ? "icon" : "control.nacp");
         goto done;
     }
-    if (!nupkg_control_nca(f, count, rd64(n->header + 0x210), &out, size)) snprintf(why, whyn, "not enough memory");
+    if (!nupkg_control_nca(f, count, rd64(n->header + 0x210), &out, size)) snprintf(why, whyn, tr("not enough memory"));
 done:
     free(nacp);
     free(img);
@@ -1733,7 +1733,7 @@ static bool pick_donor(const uint8_t *game, size_t gn, uint64_t room, bool s1, b
     int count = 0, seen = 0;
     uint32_t goff, gsize;
     if (!acid_range(game, gn, &goff, &gsize)) {
-        snprintf(why, whyn, "The game's main.npdm is damaged.");
+        snprintf(why, whyn, tr("The game's main.npdm is damaged."));
         return false;
     }
     if (vfs_list(VFS_SD, HOSTS_DIR, &ents, &count) != 0) count = 0;
@@ -1824,17 +1824,15 @@ static bool pick_donor(const uint8_t *game, size_t gn, uint64_t room, bool s1, b
         if (covers) return true;
         free(d->npdm);
         memset(d, 0, sizeof(*d));
-        snprintf(why, whyn, "None of your Switch %c hosts can sign for this game: their signatures don't allow its "
+        snprintf(why, whyn, tr("None of your Switch %c hosts can sign for this game: their signatures don't allow its "
                             "program ID, so it would close with 2009-0009. Add another Switch %c game in Hosts (-) and "
-                            "try again.", s1 ? '1' : '2', s1 ? '1' : '2');
+                            "try again."), s1 ? '1' : '2', s1 ? '1' : '2');
         return false;
     }
     if (s1) {
-        snprintf(why, whyn, seen ? "This dump has no Nintendo signature for the game's code, and none of the Switch 1 "
-                                   "hosts SeedSwap knows can sign for it."
-                                 : "This dump has no Nintendo signature for the game's code (a .nup never has one), so "
-                                   "it needs a Switch 1 game installed on this console to sign it. Add one in Hosts (-), "
-                                   "start it once and try again.");
+        snprintf(why, whyn, seen ? tr("This dump has no Nintendo signature for the game's code, and none of the Switch 1 " "hosts SeedSwap knows can sign for it.")
+                                 : tr("This dump has no Nintendo signature for the game's code (a .nup never has one), so " "it needs a Switch 1 game installed on this console to sign it. Add one in Hosts (-), "
+                                   "start it once and try again."));
         return false;
     }
     snprintf(why, whyn,
@@ -1857,9 +1855,9 @@ static bool find_donor(const uint8_t *game, size_t gn, uint64_t room, bool s1, D
     lib_learn_editions(unread, sizeof(unread));
     if (pick_donor(game, gn, room, false, true, d, other, sizeof(other))) return true;
     if (unread[0])
-        snprintf(why, whyn, "This game needs the signature of an installed Switch 2 game. %s has a Switch 2 Edition, but "
+        snprintf(why, whyn, tr("This game needs the signature of an installed Switch 2 game. %s has a Switch 2 Edition, but "
                             "SeedSwap couldn't read it. Hold R while you start it, open SeedSwap from there once and try "
-                            "again.", unread);
+                            "again."), unread);
     return false;
 }
 
@@ -1885,14 +1883,14 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
     if (dlen == len) {
         cur = malloc((size_t)size);
         if (!cur) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         memcpy(cur, old, (size_t)size);
         memcpy(cur + off, d->npdm + off, len);
         uint8_t *meta = NULL;
         if (!npdm_for_game(d->npdm, d->n, old, (size_t)size, true, &meta)) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         memcpy(cur, meta, 0x70);
@@ -1922,7 +1920,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         }
         uint8_t *aci_packed = malloc(aci_size ? (size_t)aci_size : 1);
         if (!aci_packed) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         uint32_t aci_new = aci_pack(old + aci, aci_size, aci_packed, aci_size);
@@ -1940,20 +1938,20 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         }
         if ((uint64_t)new_size > avail || new_size > 0x4000u + STAGE_NPDM_PAD) {
             free(aci_packed);
-            snprintf(err, errn, "The game's main.npdm has no room for %s's larger signature (%u bytes needed, %llu "
-                     "available).", d->name, (unsigned)new_size, (unsigned long long)avail);
+            snprintf(err, errn, tr("The game's main.npdm has no room for %s's larger signature (%u bytes needed, %llu "
+                     "available)."), d->name, (unsigned)new_size, (unsigned long long)avail);
             goto done;
         }
         cur = calloc(1, new_size);
         if (!cur) {
             free(aci_packed);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         uint8_t *meta = NULL;
         if (!npdm_for_game(d->npdm, d->n, old, (size_t)size, true, &meta)) {
             free(aci_packed);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         memcpy(cur, meta, 0x70);
@@ -1974,7 +1972,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         if (fitted) app_log("HOME: main.npdm made to fit %s's signature: %s", d->name, fit);
         old_slot = malloc((size_t)new_size);
         if (!old_slot || !nca_section_read(n, &s, at, old_slot, (size_t)new_size)) {
-            snprintf(err, errn, "The game's code section can't be read.");
+            snprintf(err, errn, tr("The game's code section can't be read."));
             goto done;
         }
     } else {
@@ -1997,7 +1995,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         if (!aci_buf || !aci_packed) {
             free(aci_buf);
             free(aci_packed);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         memcpy(aci_buf, src_aci, src_aci_size);
@@ -2018,20 +2016,20 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         }
         if ((new_size > size && (uint64_t)new_size > avail) || new_size > 0x4000u + STAGE_NPDM_PAD) {
             free(aci_packed);
-            snprintf(err, errn, "The game's main.npdm has no room for %s's signature (%u bytes needed, %llu available).",
+            snprintf(err, errn, tr("The game's main.npdm has no room for %s's signature (%u bytes needed, %llu available)."),
                      d->name, (unsigned)new_size, (unsigned long long)avail);
             goto done;
         }
         cur = calloc(1, new_size);
         if (!cur) {
             free(aci_packed);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         uint8_t *meta = NULL;
         if (!npdm_for_game(d->npdm, d->n, old, (size_t)size, true, &meta)) {
             free(aci_packed);
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
         memcpy(cur, meta, 0x70);
@@ -2052,7 +2050,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         if (fitted) app_log("HOME: main.npdm made to fit %s's signature: %s", d->name, fit);
         old_slot = malloc((size_t)new_size);
         if (!old_slot || !nca_section_read(n, &s, at, old_slot, (size_t)new_size)) {
-            snprintf(err, errn, "The game's code section can't be read.");
+            snprintf(err, errn, tr("The game's code section can't be read."));
             goto done;
         }
     }
@@ -2071,7 +2069,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
     piece = malloc(bs);
     uint8_t digest[32];
     if (!ht || !nt || !piece || !nca_section_read(n, &s, ht_off, ht, (size_t)ht_size)) {
-        snprintf(err, errn, "The game's code section can't be read.");
+        snprintf(err, errn, tr("The game's code section can't be read."));
         goto done;
     }
     fsha256(ht, (size_t)ht_size, digest);
@@ -2087,12 +2085,12 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
     for (uint64_t b = b0; b <= b1; b++) {
         size_t pl = (b + 1) * bs <= pfs_size ? bs : (size_t)(pfs_size - b * bs);
         if (!nca_section_read(n, &s, pfs_off + b * bs, piece, pl)) {
-            snprintf(err, errn, "The game's code section can't be read.");
+            snprintf(err, errn, tr("The game's code section can't be read."));
             goto done;
         }
         int mode = block_mode(piece, pl, bs, ht + 32 * b);
         if (mode < 0) {
-            snprintf(err, errn, "The game's code section fails its own checksums.");
+            snprintf(err, errn, tr("The game's code section fails its own checksums."));
             goto done;
         }
         uint64_t bstart = pfs_off + b * bs, lo = at > bstart ? at : bstart;
@@ -2110,12 +2108,12 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
     if (size_changed && !pb_in) {
         size_t pl = (pb + 1) * bs <= pfs_size ? bs : (size_t)(pfs_size - pb * bs);
         if (!nca_section_read(n, &s, pfs_off + pb * bs, piece, pl)) {
-            snprintf(err, errn, "The game's code section can't be read.");
+            snprintf(err, errn, tr("The game's code section can't be read."));
             goto done;
         }
         int mode = block_mode(piece, pl, bs, ht + 32 * pb);
         if (mode < 0) {
-            snprintf(err, errn, "The game's code section fails its own checksums.");
+            snprintf(err, errn, tr("The game's code section fails its own checksums."));
             goto done;
         }
         if (size_at + 8 > pfs_off + pb * bs + pl) {
@@ -2129,7 +2127,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         !delta_add(ds, s.start + ht_off + 32 * b0, ht + 32 * b0, nt + 32 * b0, (size_t)(32 * (b1 - b0 + 1))) ||
         (size_changed && !pb_in &&
          !delta_add(ds, s.start + ht_off + 32 * pb, ht + 32 * pb, nt + 32 * pb, 32))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto done;
     }
     if (size_changed) {
@@ -2137,7 +2135,7 @@ static int donor_npdm(Nca *n, uint8_t h[0xc00], Deltas *ds, const Donor *d, uint
         wr64(o8, size);
         wr64(n8, new_size);
         if (!delta_add(ds, s.start + size_at, o8, n8, 8)) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto done;
         }
     }
@@ -2249,16 +2247,16 @@ static uint8_t *code_pfs(Nca *n, const Deltas *ds, size_t *size, char *err, size
         len = rd64(s.fs + 0x48);
     }
     if (len < 16 || len > STAGE_EXEFS_MAX || at + len > s.end - s.start) {
-        snprintf(err, errn, "The game's code section is laid out in a way SeedSwap can't change.");
+        snprintf(err, errn, tr("The game's code section is laid out in a way SeedSwap can't change."));
         return NULL;
     }
     if (!(p = malloc((size_t)len))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return NULL;
     }
     if (!nca_section_read(n, &s, at, p, (size_t)len)) {
         free(p);
-        snprintf(err, errn, "The dump could not be read (%s).", n->err[0] ? n->err : vfs_last_error());
+        snprintf(err, errn, tr("The dump could not be read (%s)."), n->err[0] ? n->err : vfs_last_error());
         return NULL;
     }
     deltas_apply(ds, s.start + at, p, (size_t)len);
@@ -2289,7 +2287,7 @@ static uint8_t *new_code(const Job *j, const uint8_t *dump, size_t dump_n, size_
     uint8_t *lib = NULL, *out = NULL;
     size_t lib_n = 0;
     if (dn < 0) {
-        snprintf(err, errn, "The game's code section can't be read.");
+        snprintf(err, errn, tr("The game's code section can't be read."));
         return NULL;
     }
     if (j->t.files == HOME_FILES_LIBRARY) {
@@ -2303,7 +2301,7 @@ static uint8_t *new_code(const Job *j, const uint8_t *dump, size_t dump_n, size_
         for (int i = 0; i < ln; i++)
             if (strcmp(l[i].name, "main.npdm") && fn < STAGE_MAX_FILES + 2) f[fn++] = l[i];
         if (ln < 0 || !npdm || fn < 2) {
-            snprintf(err, errn, "The game's code in the library (%s) can't be read.", j->t.exefs);
+            snprintf(err, errn, tr("The game's code in the library (%s) can't be read."), j->t.exefs);
             free(lib);
             return NULL;
         }
@@ -2322,7 +2320,7 @@ static uint8_t *new_code(const Job *j, const uint8_t *dump, size_t dump_n, size_
         }
         *size = total;
     } else {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
     }
     free(lib);
     return out;
@@ -2359,7 +2357,7 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
             romfs = home_prebuild_romfs_size(pb);
         } else {
             if (!(src.f = vfs_open(VFS_SD, j->t.romfs, false))) {
-                snprintf(err, errn, "The game's files in the library (%s) can't be opened (%s).", j->t.romfs,
+                snprintf(err, errn, tr("The game's files in the library (%s) can't be opened (%s)."), j->t.romfs,
                          vfs_last_error());
                 goto out;
             }
@@ -2367,7 +2365,7 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
         }
     } else {
         if (!(tiny = nupkg_small_romfs(&note, 1, &tiny_n))) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             goto out;
         }
         src.mem = tiny;
@@ -2398,14 +2396,14 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
         }
     }
     if (!nupkg_pfs_head(code, code_n, fs, &head, &head_n, &code_sec)) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto out;
     }
-    NupkgTree tr;
-    nupkg_tree(romfs, &tr);
+    NupkgTree tree;
+    nupkg_tree(romfs, &tree);
     uint64_t romfs_at = 0xc00 + code_sec;
     uint64_t code_at = 0xc00;
-    const uint64_t total = 0xc00 + tr.total + code_sec;
+    const uint64_t total = 0xc00 + tree.total + code_sec;
     if (use_pb && (home_prebuild_romfs_at(pb) != romfs_at || home_prebuild_allocated_size(pb) != total)) {
         app_log("HOME: %s: the prewritten data is not usable (layout %llu/%llu, size %llu/%llu)",
                 n->e->name, (unsigned long long)home_prebuild_romfs_at(pb), (unsigned long long)romfs_at,
@@ -2414,7 +2412,7 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
     }
     if (pb && !use_pb) {
         if (!j->t.romfs || !j->t.romfs[0]) {
-            snprintf(err, errn, "The prewritten HOME data is not usable; the install was stopped rather than using more storage.");
+            snprintf(err, errn, tr("The prewritten HOME data is not usable; the install was stopped rather than using more storage."));
             goto out;
         }
         /* A library copy exists: discard the prewritten data and recompute the IVFC hashes from romfs.bin
@@ -2423,12 +2421,12 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
     }
     if (!use_pb && j->t.files == HOME_FILES_LIBRARY && !src.f) {
         if (!(src.f = vfs_open(VFS_SD, j->t.romfs, false))) {
-            snprintf(err, errn, "The prewritten HOME data is not usable, and the game's files in the library (%s) can't "
-                     "be opened (%s).", j->t.romfs, vfs_last_error());
+            snprintf(err, errn, tr("The prewritten HOME data is not usable, and the game's files in the library (%s) can't "
+                     "be opened (%s)."), j->t.romfs, vfs_last_error());
             goto out;
         }
         if ((uint64_t)vfs_size(src.f) != romfs) {
-            snprintf(err, errn, "The prewritten HOME data is not usable, and the game's library copy has a different size.");
+            snprintf(err, errn, tr("The prewritten HOME data is not usable, and the game's library copy has a different size."));
             goto out;
         }
     }
@@ -2440,13 +2438,13 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
     wr32(h + 0x240, (uint32_t)(code_at / 0x200));
     wr32(h + 0x244, (uint32_t)((code_at + code_sec) / 0x200));
     wr32(h + 0x250, (uint32_t)(romfs_at / 0x200));
-    wr32(h + 0x254, (uint32_t)((romfs_at + tr.total) / 0x200));
+    wr32(h + 0x254, (uint32_t)((romfs_at + tree.total) / 0x200));
     memcpy(h + 0x400, fs, 0x200);
     if (!use_pb) {
         for (int i = 0; i < NUPKG_IVFC_LEVELS - 1; i++) {
-            size_t padded = (size_t)((tr.size[i] + NUPKG_IVFC_BLOCK - 1) / NUPKG_IVFC_BLOCK * NUPKG_IVFC_BLOCK);
+            size_t padded = (size_t)((tree.size[i] + NUPKG_IVFC_BLOCK - 1) / NUPKG_IVFC_BLOCK * NUPKG_IVFC_BLOCK);
             if (!(lv[i] = calloc(1, padded))) {
-                snprintf(err, errn, "Not enough memory for the game's hash table.");
+                snprintf(err, errn, tr("Not enough memory for the game's hash table."));
                 goto out;
             }
         }
@@ -2457,17 +2455,17 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
     }
     if (!use_pb) {
         if (home_placeholder_create(it->id, ph, (int64_t)total)) {
-            snprintf(err, errn, "No room for the game data could be made (%s).", home_last_error());
+            snprintf(err, errn, tr("No room for the game data could be made (%s)."), home_last_error());
             goto out;
         }
         placed = true;
     }
     if (!(w = wb_start(ph_write, ph, home_last_error, CHUNK))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto out;
     }
     char text[80];
-    snprintf(text, sizeof(text), "Copying game data (%d of %d)", index + 1, j->item_count);
+    snprintf(text, sizeof(text), tr("Copying game data (%d of %d)"), index + 1, j->item_count);
     uint64_t t0 = plat_ms();
     static const uint8_t zero[0x200];
     size_t pad = (size_t)(code_sec - head_n - code_n);
@@ -2489,15 +2487,15 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
             uint8_t *buf = wb_buf(w);
             if (src.mem) memcpy(buf, src.mem + pos, k);
             else if (vfs_read(src.f, (int64_t)pos, buf, k, &got) || got != k) {
-                snprintf(err, errn, "The game's files in the library could not be read (%s).", vfs_last_error());
+                snprintf(err, errn, tr("The game's files in the library could not be read (%s)."), vfs_last_error());
                 ok = false;
                 break;
             }
             memset(buf + k, 0, kp - k);
             for (size_t b = 0; b < kp; b += NUPKG_IVFC_BLOCK)
                 fsha256(buf + b, NUPKG_IVFC_BLOCK, lv[NUPKG_IVFC_LEVELS - 2] + (pos + b) / NUPKG_IVFC_BLOCK * 32);
-            if (!wb_put(w, romfs_at + tr.off[NUPKG_IVFC_LEVELS - 1] + pos, kp)) {
-                snprintf(err, errn, "Writing the game data failed (%s).", wb_error(w));
+            if (!wb_put(w, romfs_at + tree.off[NUPKG_IVFC_LEVELS - 1] + pos, kp)) {
+                snprintf(err, errn, tr("Writing the game data failed (%s)."), wb_error(w));
                 ok = false;
                 break;
             }
@@ -2505,28 +2503,28 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
             *done += (int64_t)k;
             if (cb && !cb(j->info.bytes ? (float)((double)*done / (double)j->info.bytes) : -1.0f, text)) {
                 *stopped = true;
-                snprintf(err, errn, "Stopped.");
+                snprintf(err, errn, tr("Stopped."));
                 ok = false;
             }
         }
         for (int i = NUPKG_IVFC_LEVELS - 2; ok && i > 0; i--)
-            for (uint64_t o = 0; o < tr.size[i]; o += NUPKG_IVFC_BLOCK)
+            for (uint64_t o = 0; o < tree.size[i]; o += NUPKG_IVFC_BLOCK)
                 fsha256(lv[i] + o, NUPKG_IVFC_BLOCK, lv[i - 1] + o / NUPKG_IVFC_BLOCK * 32);
         for (int i = 0; ok && i < NUPKG_IVFC_LEVELS - 1; i++)
-            ok = wb_write(w, romfs_at + tr.off[i], lv[i], (size_t)((tr.size[i] + NUPKG_IVFC_BLOCK - 1) /
+            ok = wb_write(w, romfs_at + tree.off[i], lv[i], (size_t)((tree.size[i] + NUPKG_IVFC_BLOCK - 1) /
                                                                    NUPKG_IVFC_BLOCK * NUPKG_IVFC_BLOCK));
         if (ok) fsha256(lv[0], NUPKG_IVFC_BLOCK, master);
     }
     if (ok) {
-        nupkg_tree_fs(&tr, master, h + 0x600);
+        nupkg_tree_fs(&tree, master, h + 0x600);
         fsha256(h + 0x400, 0x200, h + 0x280);
         fsha256(h + 0x600, 0x200, h + 0x2a0);
         header_finish(j, it, n, h, true, signed_by_donor, enc);
         ok = wb_write(w, 0, enc, sizeof(enc));
     }
-    if (!ok && !err[0]) snprintf(err, errn, "Writing the game data failed (%s).", wb_error(w));
+    if (!ok && !err[0]) snprintf(err, errn, tr("Writing the game data failed (%s)."), wb_error(w));
     if (ok && !wb_finish(w)) {
-        snprintf(err, errn, "Writing the game data failed (%s).", wb_error(w));
+        snprintf(err, errn, tr("Writing the game data failed (%s)."), wb_error(w));
         ok = false;
     }
     if (ok) {
@@ -2540,7 +2538,7 @@ static bool program_rebuild(Job *j, int index, Nca *n, uint8_t h[0xc00], const D
 out:
     wb_free(w);
     if (ok && home_content_register(it->id, ph)) {
-        snprintf(err, errn, "The game data could not be registered (%s).", home_last_error());
+        snprintf(err, errn, tr("The game data could not be registered (%s)."), home_last_error());
         ok = false;
     }
     if (!ok && placed) home_placeholder_delete(ph);
@@ -2568,7 +2566,7 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
     size_t built_n = 0;
     if (h[0x205] == NCA_CONTROL && j->icon) {
         char why[160];
-        if (!it->pkg->have_header_key) snprintf(why, sizeof(why), "prod.keys is needed for a new icon");
+        if (!it->pkg->have_header_key) snprintf(why, sizeof(why), tr("prod.keys is needed for a new icon"));
         else built = control_icon(&n, j->icon, j->icon_n, &built_n, &control, made_up_name, why, sizeof(why));
         if (built) {
             app_log("HOME: %s: control data made again with the chosen icon (%zu bytes)", n.e->name, j->icon_n);
@@ -2616,7 +2614,7 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
     it->size = total;
     uint8_t ph[16];
     if (home_placeholder_create(it->id, ph, (int64_t)total)) {
-        snprintf(err, errn, "No room for the game data could be made (%s).", home_last_error());
+        snprintf(err, errn, tr("No room for the game data could be made (%s)."), home_last_error());
         free(built);
         deltas_free(&ds);
         nca_close(&n);
@@ -2624,9 +2622,9 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
     }
     Wb *w = wb_start(ph_write, ph, home_last_error, CHUNK);
     bool ok = w != NULL;
-    if (!ok) snprintf(err, errn, "Not enough memory.");
+    if (!ok) snprintf(err, errn, tr("Not enough memory."));
     char text[80];
-    snprintf(text, sizeof(text), "Copying game data (%d of %d)", index + 1, j->item_count);
+    snprintf(text, sizeof(text), tr("Copying game data (%d of %d)"), index + 1, j->item_count);
     uint64_t t0 = plat_ms();
     for (uint64_t off = 0; ok && off < total;) {
         size_t k = total - off < CHUNK ? (size_t)(total - off) : CHUNK;
@@ -2634,14 +2632,14 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
         if (built) {
             memcpy(buf, built + off, k);
         } else if (!nca_read_raw(&n, off, buf, k)) {
-            snprintf(err, errn, "The dump could not be read (%s).", vfs_last_error());
+            snprintf(err, errn, tr("The dump could not be read (%s)."), vfs_last_error());
             ok = false;
             break;
         }
         deltas_apply(&ds, off, buf, k);
         if (!off && changed) memcpy(buf, enc, k < sizeof(enc) ? k : sizeof(enc));
         if (!wb_put(w, off, k)) {
-            snprintf(err, errn, "Writing the game data failed (%s).", wb_error(w));
+            snprintf(err, errn, tr("Writing the game data failed (%s)."), wb_error(w));
             ok = false;
             break;
         }
@@ -2649,12 +2647,12 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
         *done += (int64_t)k;
         if (cb && !cb(j->info.bytes ? (float)((double)*done / (double)j->info.bytes) : -1.0f, text)) {
             *stopped = true;
-            snprintf(err, errn, "Stopped.");
+            snprintf(err, errn, tr("Stopped."));
             ok = false;
         }
     }
     if (ok && !wb_finish(w)) {
-        snprintf(err, errn, "Writing the game data failed (%s).", wb_error(w));
+        snprintf(err, errn, tr("Writing the game data failed (%s)."), wb_error(w));
         ok = false;
     }
     if (ok) {
@@ -2668,7 +2666,7 @@ static bool install_item(Job *j, int index, ProgressFn cb, int64_t *done, bool *
     deltas_free(&ds);
     nca_close(&n);
     if (ok && home_content_register(it->id, ph)) {
-        snprintf(err, errn, "The game data could not be registered (%s).", home_last_error());
+        snprintf(err, errn, tr("The game data could not be registered (%s)."), home_last_error());
         ok = false;
     }
     if (!ok) home_placeholder_delete(ph);
@@ -2732,7 +2730,7 @@ static bool write_codeinfos(const Job *j, char *err, size_t errn) {
         for (int i = 0; i < j->info_count; i++)
             if ((j->infos[i].program & ~0xfffull) == folder) {
                 if (count == KLFS_VERIFICATION_MAX) {
-                    snprintf(err, errn, "The game has more than %d code files; kaiHEN checks at most %d.",
+                    snprintf(err, errn, tr("The game has more than %d code files; kaiHEN checks at most %d."),
                              KLFS_VERIFICATION_MAX, KLFS_VERIFICATION_MAX);
                     return false;
                 }
@@ -2743,7 +2741,7 @@ static bool write_codeinfos(const Job *j, char *err, size_t errn) {
         klfs_dir(folder, dir, sizeof(dir));
         klfs_code_verification_path(folder, path, sizeof(path));
         if (!mkdirs(VFS_SD, dir) || !write_whole(path, data, (size_t)count * CODEINFO_ENTRY)) {
-            snprintf(err, errn, "%s cannot be written (%s).", path, vfs_last_error());
+            snprintf(err, errn, tr("%s cannot be written (%s)."), path, vfs_last_error());
             return false;
         }
     }
@@ -2871,7 +2869,7 @@ static int check_free(Job *j, const char *base_path, const char *keys_path, char
     uint64_t app = j->info.app_id;
     int exists = home_record_exists(app);
     if (exists < 0) {
-        snprintf(err, errn, "The console's title list cannot be read (%s).", home_last_error());
+        snprintf(err, errn, tr("The console's title list cannot be read (%s)."), home_last_error());
         return -1;
     }
     bool ours = home_is_ours(app);
@@ -2892,14 +2890,14 @@ static int check_free(Job *j, const char *base_path, const char *keys_path, char
         int n = 0, r = 0;
         for (int cap = 64; !r; cap *= 2) {
             if (!console_room(j, cap)) {
-                snprintf(err, errn, "Not enough memory.");
+                snprintf(err, errn, tr("Not enough memory."));
                 return -1;
             }
             r = home_record_list(app, j->console, j->console_cap, &n);
             if (!r && n < j->console_cap) break;
         }
         if (r) {
-            snprintf(err, errn, "This game (%016llx) is already on the console, and its HOME entry can't be read (%s).",
+            snprintf(err, errn, tr("This game (%016llx) is already on the console, and its HOME entry can't be read (%s)."),
                      (unsigned long long)app, home_last_error());
             return -1;
         }
@@ -2907,7 +2905,7 @@ static int check_free(Job *j, const char *base_path, const char *keys_path, char
         for (int i = 0; i < n; i++)
             if (j->console[i][12] == META_APPLICATION &&
                 (j->console[i][16] == STORAGE_NAND || j->console[i][16] == STORAGE_SD)) {
-                snprintf(err, errn, "This game (%016llx) is already installed on the console. SeedSwap leaves it alone.",
+                snprintf(err, errn, tr("This game (%016llx) is already installed on the console. SeedSwap leaves it alone."),
                          (unsigned long long)app);
                 return -1;
             }
@@ -2916,8 +2914,8 @@ static int check_free(Job *j, const char *base_path, const char *keys_path, char
     if (!ours)
         for (int i = 0; i < j->item_count; i++)
             if (home_content_has(j->items[i].id)) {
-                snprintf(err, errn, "Some of this game's data is already %s from another install. "
-                         "SeedSwap leaves it alone.", home_where_name(j->info.where));
+                snprintf(err, errn, tr("Some of this game's data is already %s from another install. "
+                         "SeedSwap leaves it alone."), home_where_name(j->info.where));
                 return -1;
             }
     return ours ? 1 : 0;
@@ -2935,12 +2933,12 @@ static bool job_target(Job *j, const HomeTarget *t, char *err, size_t errn) {
         if (prebuilt) rs = (int64_t)home_prebuild_romfs_size(t->prebuild);
         bool romfs_ok = prebuilt || (t->romfs && vfs_stat(VFS_SD, t->romfs, NULL, &rs) == 0);
         if (!t->exefs || !t->romfs || !romfs_ok || vfs_stat(VFS_SD, t->exefs, NULL, &es) || rs <= 0) {
-            snprintf(err, errn, "The game's library copy can't be read (%s).", t->romfs ? t->romfs : "no files given");
+            snprintf(err, errn, tr("The game's library copy can't be read (%s)."), t->romfs ? t->romfs : tr("no files given"));
             return false;
         }
-        NupkgTree tr;
-        nupkg_tree((uint64_t)rs, &tr);
-        files = tr.total;
+        NupkgTree tree;
+        nupkg_tree((uint64_t)rs, &tree);
+        files = tree.total;
         extra = (uint64_t)es;
     }
     j->info.bytes = 0;
@@ -2966,7 +2964,7 @@ bool home_check(const char *base_path, const char *update_path, const char *keys
                 HomeInstall *out, char *err, size_t errn) {
     if (!patches_ready(err, errn)) return false;
     Job *j = calloc(1, sizeof(Job));
-    if (!j) { snprintf(err, errn, "Not enough memory."); return false; }
+    if (!j) { snprintf(err, errn, tr("Not enough memory.")); return false; }
     HomeWhere where = t->where;
     bool opened = job_open(base_path, update_path, keys_path, j, err, errn), ok = opened && job_target(j, t, err, errn);
     int64_t room = -1;
@@ -2990,7 +2988,7 @@ bool home_check(const char *base_path, const char *update_path, const char *keys
         char need[32], have[32];
         fmt_bytes(j->info.bytes, need, sizeof(need));
         fmt_bytes(room, have, sizeof(have));
-        snprintf(err, errn, "The game needs %s %s; %s is free.", need, home_where_name(where), have);
+        snprintf(err, errn, tr("The game needs %s %s; %s is free."), need, home_where_name(where), have);
         ok = false;
     }
     if (ok && out) *out = j->info;
@@ -3007,14 +3005,14 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
     if (plat_signature_patches() != 1) {
         int rc = plat_signature_patches_set(true);
         if (plat_signature_patches() != 1) {
-            snprintf(err, errn, "Signature patches could not be turned on (0x%x). %s may say why.", (unsigned)rc,
+            snprintf(err, errn, tr("Signature patches could not be turned on (0x%x). %s may say why."), (unsigned)rc,
                      plat_signature_source() == SIGSRC_HEN ? "SD:/kaihen/layeredfs/status.txt" : "SD:" SIGCMD_STATUS_FILE);
             return false;
         }
         app_log("HOME: signature patches turned on%s", rc ? ", but the choice could not be kept" : "");
     }
     Job *j = calloc(1, sizeof(Job));
-    if (!j) { snprintf(err, errn, "Not enough memory."); return false; }
+    if (!j) { snprintf(err, errn, tr("Not enough memory.")); return false; }
     if (!job_open(base_path, update_path, keys_path, j, err, errn)) { free(j); return false; }
     if (!job_target(j, t, err, errn)) {
         job_close(j);
@@ -3039,14 +3037,14 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
         free(old);
         if (at != where && !open_where(where, err, errn)) goto close;
         if (!gone) {
-            snprintf(err, errn, "The earlier install could not be removed: %s", had_old ? e2 : "its list cannot be read.");
+            snprintf(err, errn, tr("The earlier install could not be removed: %s"), had_old ? e2 : tr("its list cannot be read."));
             goto close;
         }
         hosts_forget_asked(app);
         if (at != where) app_log("HOME: the earlier install %s removed", home_where_name(at));
     }
     if (!write_ini(j, false)) {
-        snprintf(err, errn, "%s cannot be written (%s).", path, vfs_last_error());
+        snprintf(err, errn, tr("%s cannot be written (%s)."), path, vfs_last_error());
         goto close;
     }
     wrote = true;
@@ -3060,7 +3058,7 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
     int64_t done = 0;
     for (int i = 0; i < j->item_count; i++)
         if (!install_item(j, i, cb, &done, &stopped, err, errn)) goto close;
-    if (cb && !cb(1.0f, "Adding the game to HOME")) { stopped = true; snprintf(err, errn, "Stopped."); goto close; }
+    if (cb && !cb(1.0f, tr("Adding the game to HOME"))) { stopped = true; snprintf(err, errn, tr("Stopped.")); goto close; }
     if (!write_codeinfos(j, err, errn)) goto close;
     if (j->stand_game && j->fitted_npdm && npdm_program(j->stand_game, j->stand_game_n)) {
         char sdir[64];
@@ -3075,7 +3073,7 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
         int r = blob ? home_meta_set(j->metas[i].key, blob, n) : -1;
         free(blob);
         if (r) {
-            snprintf(err, errn, "The content list could not be saved (%s).", blob ? home_last_error() : "it is cut short in the dump, or no memory");
+            snprintf(err, errn, tr("The content list could not be saved (%s)."), blob ? home_last_error() : tr("it is cut short in the dump, or no memory"));
             goto close;
         }
         memcpy(keys[i], j->metas[i].key, 16);
@@ -3087,13 +3085,13 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
     if (j->console_n && (!beside || (home_record_exists(app) == 1 && home_record_delete(app)) ||
                          home_record_push_with(app, (const uint8_t (*)[16])keys, j->meta_count,
                                                (const uint8_t (*)[24])beside, nb))) {
-        snprintf(err, errn, "The HOME entry could not be added (%s).", beside ? home_last_error() : "no memory");
+        snprintf(err, errn, tr("The HOME entry could not be added (%s)."), beside ? home_last_error() : tr("no memory"));
         free(beside);
         goto close;
     }
     free(beside);
     if (!j->console_n && home_record_push(app, (const uint8_t (*)[16])keys, j->meta_count)) {
-        snprintf(err, errn, "The HOME entry could not be added (%s).", home_last_error());
+        snprintf(err, errn, tr("The HOME entry could not be added (%s)."), home_last_error());
         goto close;
     }
     if (j->device_save) {
@@ -3165,17 +3163,17 @@ static int mem_read(void *user, uint64_t off, void *buf, size_t n) {
 static bool content_replace(const uint8_t id[16], const uint8_t *data, size_t n, char *err, size_t errn) {
     uint8_t ph[16];
     if (home_placeholder_create(id, ph, (int64_t)n)) {
-        snprintf(err, errn, "No room for the new control data could be made (%s).", home_last_error());
+        snprintf(err, errn, tr("No room for the new control data could be made (%s)."), home_last_error());
         return false;
     }
     for (size_t at = 0; at < n; at += CHUNK)
         if (home_placeholder_write(ph, (int64_t)at, data + at, n - at < CHUNK ? n - at : CHUNK)) {
-            snprintf(err, errn, "Writing the new control data failed (%s).", home_last_error());
+            snprintf(err, errn, tr("Writing the new control data failed (%s)."), home_last_error());
             home_placeholder_delete(ph);
             return false;
         }
     if (home_content_register(id, ph)) {
-        snprintf(err, errn, "The new control data could not be registered (%s).", home_last_error());
+        snprintf(err, errn, tr("The new control data could not be registered (%s)."), home_last_error());
         home_placeholder_delete(ph);
         return false;
     }
@@ -3192,7 +3190,7 @@ static int control_set(uint64_t app, const uint8_t id[16], const char *keys, con
     bool have = vfs_stat(VFS_SD, path, NULL, NULL) == 0;
     int64_t size = 0;
     if (home_content_size(id, &size) || size <= 0 || (uint64_t)size > CONTROL_MAX) {
-        snprintf(err, errn, "The game's control data can't be read (%s).", size > 0 ? "too large" : home_last_error());
+        snprintf(err, errn, tr("The game's control data can't be read (%s)."), size > 0 ? "too large" : home_last_error());
         return -1;
     }
     StagePfsFile f = {name, NULL, (size_t)size};
@@ -3205,7 +3203,7 @@ static int control_set(uint64_t app, const uint8_t id[16], const char *keys, con
     memset(&n, 0, sizeof(n));
     int r = -1;
     if (!b) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return -1;
     }
     stage_pfs0_header(&f, 1, b);
@@ -3213,13 +3211,13 @@ static int control_set(uint64_t app, const uint8_t id[16], const char *keys, con
     for (int64_t at = 0; at < size; at += 1 << 20) {
         size_t k = size - at < (1 << 20) ? (size_t)(size - at) : (size_t)1 << 20;
         if (home_content_read(id, at, b + hs + at, k)) {
-            snprintf(err, errn, "The game's control data can't be read (%s).", home_last_error());
+            snprintf(err, errn, tr("The game's control data can't be read (%s)."), home_last_error());
             goto done;
         }
     }
     Mem m = {b, hs + (size_t)size};
     if (!(p = pkg_open_loose(mem_read, &m, m.n, keys, e2, sizeof(e2))) || !nca_open(p, 0, &n, e2, sizeof(e2))) {
-        snprintf(err, errn, "The game's control data can't be read: %s", e2);
+        snprintf(err, errn, tr("The game's control data can't be read: %s"), e2);
         goto done;
     }
     NcaSection s;
@@ -3231,11 +3229,11 @@ static int control_set(uint64_t app, const uint8_t id[16], const char *keys, con
             goto done;
         }
         if (!have) {
-            snprintf(err, errn, "The dump's icon wasn't kept for this game. Add it to HOME again to get it back.");
+            snprintf(err, errn, tr("The dump's icon wasn't kept for this game. Add it to HOME again to get it back."));
             goto done;
         }
         if (!read_blob(VFS_SD, path, CONTROL_MAX, &kept, &dn)) {
-            snprintf(err, errn, "%s can't be read (%s).", path, vfs_last_error());
+            snprintf(err, errn, tr("%s can't be read (%s)."), path, vfs_last_error());
             goto done;
         }
         data = kept;
@@ -3244,14 +3242,14 @@ static int control_set(uint64_t app, const uint8_t id[16], const char *keys, con
         int what = 0;
         char made_up[0x200] = "", why[160];
         if (!(data = control_icon(&n, icon, icon_n, &dn, &what, made_up, why, sizeof(why)))) {
-            snprintf(err, errn, "The icon can't be put in: %s.", why);
+            snprintf(err, errn, tr("The icon can't be put in: %s."), why);
             goto done;
         }
         uint8_t enc[0xc00];
         aes128_xts_encrypt(p->header_key, 0, data, enc, sizeof(enc));
         memcpy(data, enc, sizeof(enc));
         if (!have && !lost && !(mkdirs(VFS_SD, dir) && write_whole(path, cur, (size_t)size))) {
-            snprintf(err, errn, "%s can't be written (%s).", path, vfs_last_error());
+            snprintf(err, errn, tr("%s can't be written (%s)."), path, vfs_last_error());
             goto done;
         }
     }
@@ -3282,12 +3280,12 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
     ini_path(app, path, sizeof(path));
     char *t = read_text(VFS_SD, path, 64 * 1024);
     if (!t) {
-        snprintf(err, errn, "SeedSwap didn't put %016llx on HOME.", (unsigned long long)app);
+        snprintf(err, errn, tr("SeedSwap didn't put %016llx on HOME."), (unsigned long long)app);
         return -1;
     }
     if (icon && icon_n > HOME_ICON_MAX) {
         free(t);
-        snprintf(err, errn, "The icon is over %u KB.", HOME_ICON_MAX / 1024);
+        snprintf(err, errn, tr("The icon is over %u KB."), HOME_ICON_MAX / 1024);
         return -1;
     }
     uint8_t keys[MAX_METAS][16], (*ids)[16] = NULL;
@@ -3301,7 +3299,7 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
     uint8_t *m = malloc(META_MAX);
     char *kt = keys_read(keys_path);
     if (!m || !kt) {
-        snprintf(err, errn, !m ? "Not enough memory." : "prod.keys is needed for the game's control data.");
+        snprintf(err, errn, !m ? tr("Not enough memory.") : tr("prod.keys is needed for the game's control data."));
         free(m);
         free(kt);
         return -1;
@@ -3310,7 +3308,7 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
     for (int k = 0; k < kc && !failed; k++) {
         size_t mn = 0;
         if (home_meta_get(keys[k], m, META_MAX, &mn) || mn < 8) {
-            snprintf(err, errn, "The game's content list can't be read (%s).", home_last_error());
+            snprintf(err, errn, tr("The game's content list can't be read (%s)."), home_last_error());
             goto close;
         }
         size_t at = 8 + rd16(m);
@@ -3320,7 +3318,7 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
             for (int c = 0; c < ic; c++) seen |= !memcmp(ids[c], info, 16);
             if (info[0x16] != CONTENT_CONTROL || seen) continue;
             if (!grow(&ids, &id_cap, ic + 1, 16) || !grow(&sizes, &size_cap, ic + 1, sizeof(*sizes))) {
-                snprintf(err, errn, "Not enough memory.");
+                snprintf(err, errn, tr("Not enough memory."));
                 failed = true;
                 break;
             }
@@ -3335,7 +3333,7 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
     for (int k = 0; changed && k < kc; k++) {
         size_t mn = 0;
         if (home_meta_get(keys[k], m, META_MAX, &mn) || mn < 8) {
-            if (!failed) snprintf(err, errn, "The game's content list can't be read (%s).", home_last_error());
+            if (!failed) snprintf(err, errn, tr("The game's content list can't be read (%s)."), home_last_error());
             failed = true;
             goto close;
         }
@@ -3351,13 +3349,13 @@ int home_set_icon(uint64_t app, const char *keys_path, const uint8_t *icon, size
                 }
         }
         if (patched && home_meta_set(keys[k], m, mn)) {
-            if (!failed) snprintf(err, errn, "The game's content list could not be saved (%s).", home_last_error());
+            if (!failed) snprintf(err, errn, tr("The game's content list could not be saved (%s)."), home_last_error());
             failed = true;
             goto close;
         }
     }
     if (changed && home_control_invalidate(app)) app_log("HOME: name cache not cleared (%s)", home_last_error());
-    if (!ic && !failed) snprintf(err, errn, "The game has no control data on HOME.");
+    if (!ic && !failed) snprintf(err, errn, tr("The game has no control data on HOME."));
     if (changed && !failed) {
         if (icon) home_icon_cache_set(app, icon, icon_n);
         else home_icon_cache_clear(app);
@@ -3431,19 +3429,19 @@ static void job_clear(Job *j) {
 static bool dlc_plan_add(Job *j, const char *dump, const uint8_t key[16], DlcPlan *p, char *err, size_t errn) {
     for (int i = 0; i < j->item_count; i++) {
         if (home_content_has(j->items[i].id)) {
-            snprintf(err, errn, "Some of %s is already on the console from another install. SeedSwap leaves it alone.",
+            snprintf(err, errn, tr("Some of %s is already on the console from another install. SeedSwap leaves it alone."),
                      base_name(dump));
             return false;
         }
         if (!grow16(&p->ids, p->nids)) {
-            snprintf(err, errn, "Not enough memory.");
+            snprintf(err, errn, tr("Not enough memory."));
             return false;
         }
         memcpy(p->ids + 16 * p->nids++, j->items[i].id, 16);
         p->bytes += (int64_t)j->items[i].size;
     }
     if (!grow16(&p->keys, p->nkeys)) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return false;
     }
     memcpy(p->keys + 16 * p->nkeys++, key, 16);
@@ -3455,21 +3453,21 @@ static bool dlc_pass(uint64_t app, uint32_t game, const char *const *paths, int 
                      int64_t *done, bool *stopped, char *err, size_t errn) {
     Job *j = calloc(1, sizeof(Job));
     if (!j) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return false;
     }
     bool ok = true;
     for (int d = 0; ok && d < npaths; d++) {
         char e2[300];
         if (nup_is_name(paths[d])) {
-            snprintf(err, errn, "%s is a .nup: its DLC can only go into the game's library copy.", base_name(paths[d]));
+            snprintf(err, errn, tr("%s is a .nup: its DLC can only go into the game's library copy."), base_name(paths[d]));
             ok = false;
             break;
         }
         memset(j, 0, sizeof(*j));
         j->info.bytes = p->bytes;
         if (!(j->f[0] = vfs_open(VFS_SD, paths[d], false))) {
-            snprintf(err, errn, "%s cannot be opened (%s).", base_name(paths[d]), vfs_last_error());
+            snprintf(err, errn, tr("%s cannot be opened (%s)."), base_name(paths[d]), vfs_last_error());
             ok = false;
         } else if (!(j->pkg[0] = pkg_open(vfs_cb, j->f[0], (uint64_t)vfs_size(j->f[0]), keys, e2, sizeof(e2)))) {
             snprintf(err, errn, "%s: %s", base_name(paths[d]), e2);
@@ -3508,8 +3506,8 @@ static bool dlc_pass(uint64_t app, uint32_t game, const char *const *paths, int 
             size_t n = 0;
             uint8_t *blob = ok ? meta_blob(j, &j->metas[0], &n) : NULL;
             if (ok && (!blob || home_meta_set(j->metas[0].key, blob, n))) {
-                snprintf(err, errn, "The DLC's content list could not be saved (%s).",
-                         blob ? home_last_error() : "it is cut short in the dump, or no memory");
+                snprintf(err, errn, tr("The DLC's content list could not be saved (%s)."),
+                         blob ? home_last_error() : tr("it is cut short in the dump, or no memory"));
                 ok = false;
             }
             free(blob);
@@ -3630,12 +3628,12 @@ static bool installed_code(uint64_t app, const char *ini, const char *keys, DlcC
     }
     Opened o;
     if (!program || !opened_program(&o, best, keys)) {
-        snprintf(err, errn, "The code of the installed game can't be read.");
+        snprintf(err, errn, tr("The code of the installed game can't be read."));
         return false;
     }
     if (!opened_file(&o, "main", &code->main, &code->main_size) ||
         !opened_sdk(&o, &code->sdk, &code->sdk_size, code->sdk_name)) {
-        snprintf(err, errn, "The code of the installed game can't be read (no main or sdk).");
+        snprintf(err, errn, tr("The code of the installed game can't be read (no main or sdk)."));
         goto done;
     }
     InstalledRomfs r = {.n = &o.nca};
@@ -3654,12 +3652,12 @@ static bool installed_code(uint64_t app, const char *ini, const char *keys, DlcC
         }
     }
     if (code->nbuilt < 0) {
-        snprintf(err, errn, "The files of the installed game can't be read.");
+        snprintf(err, errn, tr("The files of the installed game can't be read."));
         code->nbuilt = 0;
         goto done;
     }
     if (code->nbuilt && !dlc_code_answers(code)) {
-        snprintf(err, errn, "The installed game holds DLC SeedSwap doesn't know. Add the game to HOME again first.");
+        snprintf(err, errn, tr("The installed game holds DLC SeedSwap doesn't know. Add the game to HOME again first."));
         goto done;
     }
     ok = true;
@@ -3672,8 +3670,8 @@ static bool installed_code(uint64_t app, const char *ini, const char *keys, DlcC
         char name[8];
         if (q.pkg->entries[0].program_id != program && opened_sdk(&q, &sdk, &n, name) &&
             (strcmp(name, code->sdk_name) || n != code->sdk_size || memcmp(sdk, code->sdk, n))) {
-            snprintf(err, errn, "This game is made of several programs with different code, so its DLC can't be added "
-                     "on HOME.");
+            snprintf(err, errn, tr("This game is made of several programs with different code, so its DLC can't be added "
+                     "on HOME."));
             ok = false;
         }
         free(sdk);
@@ -3716,13 +3714,13 @@ static int dlc_beside_wanted(uint64_t app, const char *ini, const char *const *p
     for (int i = 0; k && i < n; i++) real += k[24 * i + 12] == META_AOC;
     free(k);
     if (real) {
-        snprintf(err, errn, "This game already has DLC installed the usual way, which would stop working next to this "
-                 "one.");
+        snprintf(err, errn, tr("This game already has DLC installed the usual way, which would stop working next to this "
+                 "one."));
         return -1;
     }
     if (!klfs_serves(app)) {
-        snprintf(err, errn, "This DLC runs through kaiHEN's LayeredFS, which isn't on. SD:/kaihen/layeredfs/status.txt "
-                 "may say why.");
+        snprintf(err, errn, tr("This DLC runs through kaiHEN's LayeredFS, which isn't on. SD:/kaihen/layeredfs/status.txt "
+                 "may say why."));
         return -1;
     }
     return 1;
@@ -3755,12 +3753,12 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
     char *t = read_text(VFS_SD, path, 64 * 1024), *nt = NULL, *keys = NULL;
     HomeInstall in;
     if (!t || !parse_install(t, &in)) {
-        snprintf(err, errn, "SeedSwap didn't put %016llx on HOME.", (unsigned long long)app);
+        snprintf(err, errn, tr("SeedSwap didn't put %016llx on HOME."), (unsigned long long)app);
         free(t);
         return -1;
     }
-    if (!in.complete) snprintf(err, errn, "Its install didn't finish. Add it to HOME again first.");
-    else if (in.files_sd) snprintf(err, errn, "It runs from its library copy, so its DLC goes in there.");
+    if (!in.complete) snprintf(err, errn, tr("Its install didn't finish. Add it to HOME again first."));
+    else if (in.files_sd) snprintf(err, errn, tr("It runs from its library copy, so its DLC goes in there."));
     if (err[0] || !patches_ready(err, errn)) {
         free(t);
         return -1;
@@ -3779,8 +3777,8 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
     DlcPlan p = {0};
     bool stopped = false, wrote = false, pushed = false;
     int64_t done = 0;
-    if (!keys) snprintf(err, errn, "prod.keys is needed for DLC (SD:/switch/prod.keys).");
-    else if (!listed || !skip) snprintf(err, errn, "Not enough memory.");
+    if (!keys) snprintf(err, errn, tr("prod.keys is needed for DLC (SD:/switch/prod.keys)."));
+    else if (!listed || !skip) snprintf(err, errn, tr("Not enough memory."));
     if (err[0] || !open_where(in.where, err, errn)) goto out;
     int beside = dlc_beside_wanted(app, t, paths, npaths, keys, err, errn);
     if (beside) {
@@ -3796,7 +3794,7 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
         char need[32], have[32];
         fmt_bytes(p.bytes, need, sizeof(need));
         fmt_bytes(room, have, sizeof(have));
-        snprintf(err, errn, "The DLC needs %s %s; %s is free.", need, home_where_name(in.where), have);
+        snprintf(err, errn, tr("The DLC needs %s %s; %s is free."), need, home_where_name(in.where), have);
         goto close;
     }
     if (check_only || !p.nkeys) {
@@ -3806,17 +3804,17 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
     if (plat_signature_patches() != 1) {
         plat_signature_patches_set(true);
         if (plat_signature_patches() != 1) {
-            snprintf(err, errn, "Signature patches could not be turned on.");
+            snprintf(err, errn, tr("Signature patches could not be turned on."));
             goto close;
         }
     }
     if (!(p.installed = calloc(1, (size_t)p.nkeys))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto close;
     }
     size_t cap = strlen(t) + 48 * (size_t)(p.nkeys + p.nids) + 64;
     if (!(nt = malloc(cap))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto close;
     }
     strcpy(nt, t);
@@ -3833,7 +3831,7 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
     snprintf(num, sizeof(num), "%lld", (long long)(in.bytes + p.bytes));
     ini_text_set(&nt, "bytes", num);
     if (!nt || !write_text(VFS_SD, path, nt)) {
-        snprintf(err, errn, "%s cannot be written (%s).", path, vfs_last_error());
+        snprintf(err, errn, tr("%s cannot be written (%s)."), path, vfs_last_error());
         goto close;
     }
     wrote = true;
@@ -3843,22 +3841,22 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
         goto close;
     if (cb && !cb(1.0f, "Adding the DLC to HOME")) {
         stopped = true;
-        snprintf(err, errn, "Stopped.");
+        snprintf(err, errn, tr("Stopped."));
         goto close;
     }
     if (!(all = malloc(16 * (size_t)(nl + p.nkeys)))) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto close;
     }
     memcpy(all, listed, 16 * (size_t)nl);
     memcpy(all + 16 * nl, p.keys, 16 * (size_t)p.nkeys);
     if (home_record_exists(app) == 1 && home_record_delete(app)) {
-        snprintf(err, errn, "The HOME entry could not be updated (%s).", home_last_error());
+        snprintf(err, errn, tr("The HOME entry could not be updated (%s)."), home_last_error());
         goto close;
     }
     pushed = true;
     if (push_entry(app, all, nl + p.nkeys, t)) {
-        snprintf(err, errn, "The HOME entry could not be updated (%s).", home_last_error());
+        snprintf(err, errn, tr("The HOME entry could not be updated (%s)."), home_last_error());
         goto close;
     }
     if (home_control_invalidate(app)) app_log("HOME: name cache not cleared (%s)", home_last_error());
@@ -3924,13 +3922,13 @@ static bool vl_backup(const char *name, const VersionEntry *e, uint32_t count) {
 static VersionEntry *vl_read(uint32_t *count, char *err, size_t errn) {
     VersionEntry *list = malloc((size_t)VL_MAX * sizeof(*list));
     if (!list) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return NULL;
     }
     if (home_version_list_read(list, VL_MAX, count) != 0) {
-        snprintf(err, errn, "The console's version list can't be read: %s", home_last_error());
+        snprintf(err, errn, tr("The console's version list can't be read: %s"), home_last_error());
     } else if (*count >= VL_MAX) {
-        snprintf(err, errn, "The console's version list is too long to change.");
+        snprintf(err, errn, tr("The console's version list is too long to change."));
     } else {
         char stamp[64];
         plat_now(stamp, sizeof(stamp), true);
@@ -3940,7 +3938,7 @@ static VersionEntry *vl_read(uint32_t *count, char *err, size_t errn) {
         if ((vfs_stat(VFS_SD, p, NULL, NULL) == 0 || vl_backup("original.bin", list, *count)) &&
             vl_backup(stamp, list, *count))
             return list;
-        snprintf(err, errn, "The version list couldn't be backed up. Nothing was changed.");
+        snprintf(err, errn, tr("The version list couldn't be backed up. Nothing was changed."));
     }
     free(list);
     return NULL;
@@ -3963,14 +3961,14 @@ bool home_hide_update(uint64_t app, uint32_t version, char *err, size_t errn) {
         snprintf(value, sizeof(value), "%u %u %u", hit->version, hit->required, version);
         ini_text_set(&rec, key, value);
         if (!rec || !write_text(VFS_SD, p, rec)) {
-            snprintf(err, errn, "%s couldn't be written. Nothing was changed.", p);
+            snprintf(err, errn, tr("%s couldn't be written. Nothing was changed."), p);
             ok = false;
         } else {
             uint32_t was = hit->version, was_required = hit->required;
             hit->version = version;
             if (hit->required > version) hit->required = version;
             ok = home_version_list_write(list, count) == 0;
-            if (!ok) snprintf(err, errn, "The console's version list can't be written: %s", home_last_error());
+            if (!ok) snprintf(err, errn, tr("The console's version list can't be written: %s"), home_last_error());
             else app_log("HOME: version list: %016llx newest %u (was %u, required %u)", (unsigned long long)hit->app,
                          version, was, was_required);
         }
@@ -4005,7 +4003,7 @@ int home_show_updates(char *err, size_t errn) {
     }
     free(rec);
     if (undone && home_version_list_write(list, count) != 0) {
-        snprintf(err, errn, "The console's version list can't be written: %s", home_last_error());
+        snprintf(err, errn, tr("The console's version list can't be written: %s"), home_last_error());
         free(list);
         return -1;
     }
@@ -4029,7 +4027,7 @@ bool home_repair_record(uint64_t app, char *err, size_t errn) {
     HomeInstall in;
     if (!t || !parse_install(t, &in) || !in.complete) {
         free(t);
-        snprintf(err, errn, "No completed SeedSwap HOME install for %016llx.", (unsigned long long)app);
+        snprintf(err, errn, tr("No completed SeedSwap HOME install for %016llx."), (unsigned long long)app);
         return false;
     }
     int nl = 0;
@@ -4037,16 +4035,16 @@ bool home_repair_record(uint64_t app, char *err, size_t errn) {
     if (!listed || !nl) {
         free(listed);
         free(t);
-        snprintf(err, errn, "No content list keys recorded for %016llx.", (unsigned long long)app);
+        snprintf(err, errn, tr("No content list keys recorded for %016llx."), (unsigned long long)app);
         return false;
     }
     bool ok = open_where(in.where, err, errn);
     if (ok) {
         if (home_record_exists(app) == 1 && home_record_delete(app)) {
-            snprintf(err, errn, "The old HOME entry could not be removed (%s).", home_last_error());
+            snprintf(err, errn, tr("The old HOME entry could not be removed (%s)."), home_last_error());
             ok = false;
         } else if (push_entry(app, listed, nl, t)) {
-            snprintf(err, errn, "The HOME entry could not be added again (%s).", home_last_error());
+            snprintf(err, errn, tr("The HOME entry could not be added again (%s)."), home_last_error());
             ok = false;
         } else {
             home_launch_version(app, in.version);

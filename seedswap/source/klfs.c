@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "klfs.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -192,7 +193,7 @@ static bool park_dlc_sdk(const char *dir, bool park, char *err, size_t errn) {
         const char *from = park ? own : aside, *to = park ? aside : own;
         if (vfs_stat(VFS_SD, from, &d, NULL) != 0 || d) continue;
         if ((!park && !mkdirs(VFS_SD, folder)) || vfs_rename(VFS_SD, from, to) != 0) {
-            snprintf(err, errn, "%s could not be renamed (%s).", from, vfs_last_error());
+            snprintf(err, errn, tr("%s could not be renamed (%s)."), from, vfs_last_error());
             return false;
         }
         app_log("kaiHEN folder: %s -> %s", from, to);
@@ -218,11 +219,11 @@ bool klfs_park_own(const char *dir, bool park, char *err, size_t errn) {
         }
         if (vfs_stat(VFS_SD, from, &d, NULL) != 0 || !d) continue;
         if (vfs_stat(VFS_SD, to, &d, NULL) == 0) {
-            snprintf(err, errn, "%s and %s are both on the SD card. Remove one of them.", own, aside);
+            snprintf(err, errn, tr("%s and %s are both on the SD card. Remove one of them."), own, aside);
             return false;
         }
         if (vfs_rename(VFS_SD, from, to) != 0) {
-            snprintf(err, errn, "%s could not be renamed (%s).", from, vfs_last_error());
+            snprintf(err, errn, tr("%s could not be renamed (%s)."), from, vfs_last_error());
             return false;
         }
         app_log("kaiHEN folder: %s -> %s", from, to);

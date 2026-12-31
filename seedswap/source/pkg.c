@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "pkg.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,19 +63,19 @@ static bool add_entry(Pkg *p, const char *name, uint64_t offset, uint64_t size) 
 static bool read_pfs0(Pkg *p, char *err, size_t errn) {
     uint8_t h[0x10];
     if (!rd(p, 0, h, sizeof(h))) {
-        snprintf(err, errn, "The file could not be read.");
+        snprintf(err, errn, tr("The file could not be read."));
         return false;
     }
     uint32_t count = rd32(h + 4), names_size = rd32(h + 8);
     uint64_t names = 0x10 + (uint64_t)count * 0x18, base = names + names_size;
     if (!count || base > p->size) {
-        snprintf(err, errn, "The file's table of contents is damaged.");
+        snprintf(err, errn, tr("The file's table of contents is damaged."));
         return false;
     }
     uint8_t *t = malloc((size_t)base + 1);
     if (!t || !rd(p, 0, t, (size_t)base)) {
         free(t);
-        snprintf(err, errn, t ? "The file could not be read." : "Not enough memory.");
+        snprintf(err, errn, t ? tr("The file could not be read.") : tr("Not enough memory."));
         return false;
     }
     t[base] = 0;
@@ -87,7 +88,7 @@ static bool read_pfs0(Pkg *p, char *err, size_t errn) {
              add_entry(p, (const char *)t + names + name, base + offset, length);
     }
     free(t);
-    if (!ok) snprintf(err, errn, "The file's table of contents is damaged.");
+    if (!ok) snprintf(err, errn, tr("The file's table of contents is damaged."));
     return ok;
 }
 
@@ -140,18 +141,18 @@ static bool read_xci(Pkg *p, uint64_t base, char *err, size_t errn) {
     uint64_t at = secure >= 0 ? f[secure].off : 0;
     free(f);
     if (secure < 0) {
-        snprintf(err, errn, "The cartridge image has no readable \"secure\" partition; it is damaged or trimmed too far.");
+        snprintf(err, errn, tr("The cartridge image has no readable \"secure\" partition; it is damaged or trimmed too far."));
         return false;
     }
     n = read_hfs0(p, at, &f);
     if (n <= 0) {
-        snprintf(err, errn, "The cartridge image's game partition is damaged.");
+        snprintf(err, errn, tr("The cartridge image's game partition is damaged."));
         return false;
     }
     bool ok = true;
     for (int i = 0; ok && i < n; i++) ok = add_entry(p, f[i].name, f[i].off, f[i].size);
     free(f);
-    if (!ok) snprintf(err, errn, "Not enough memory.");
+    if (!ok) snprintf(err, errn, tr("Not enough memory."));
     return ok;
 }
 
@@ -191,12 +192,12 @@ static bool header_of(Pkg *p, const PkgEntry *e, uint8_t header[0xc00], bool *pl
 static bool plain_sections(Nca *n) {
     static const uint8_t zero[16];
     if (memcmp(n->header + 0x230, zero, 16)) {
-        snprintf(n->err, sizeof(n->err), "%s is stored in clear but names a title key.", n->e->name);
+        snprintf(n->err, sizeof(n->err), tr("%s is stored in clear but names a title key."), n->e->name);
         return false;
     }
     for (int i = 0; i < 4; i++)
         if (rd32(n->header + 0x240 + 16 * i) && n->header[0x400 + 0x200 * i + 4] != 1) {
-            snprintf(n->err, sizeof(n->err), "%s is stored in clear but has an encrypted section.", n->e->name);
+            snprintf(n->err, sizeof(n->err), tr("%s is stored in clear but has an encrypted section."), n->e->name);
             return false;
         }
     return true;
@@ -224,22 +225,18 @@ static bool section_key(Nca *n) {
         else if (!keys_get(p->keys, rights, title_key, 16)) {
             if (!t)
                 snprintf(n->err, sizeof(n->err),
-                         "The game data (%s) needs a title key, and the dump has no ticket for it. Dump the game again "
-                         "with its ticket, or put title.keys from the console that bought it at SD:/switch/title.keys.",
+                         tr("The game data (%s) needs a title key, and the dump has no ticket for it. Dump the game again " "with its ticket, or put title.keys from the console that bought it at SD:/switch/title.keys."),
                          n->e->name);
             else
                 snprintf(n->err, sizeof(n->err),
-                         "The dump's ticket is personalised (issued to console %016llx): its title key can only be "
-                         "opened on that console. Dump the game again with a common ticket, or put title.keys from that "
-                         "console at SD:/switch/title.keys.", (unsigned long long)t->device_id);
+                         tr("The dump's ticket is personalised (issued to console %016llx): its title key can only be " "opened on that console. Dump the game again with a common ticket, or put title.keys from that " "console at SD:/switch/title.keys."), (unsigned long long)t->device_id);
             return false;
         }
         snprintf(name, sizeof(name), "titlekek_%02x", gen);
         uint8_t kek[16];
         if (!keys_get(p->keys, name, kek, 16)) {
             memset(title_key, 0, sizeof(title_key));
-            snprintf(n->err, sizeof(n->err), "prod.keys has no %s, which this dump needs. Dump the keys again from a "
-                     "console on a newer system version.", name);
+            snprintf(n->err, sizeof(n->err), tr("prod.keys has no %s, which this dump needs. Dump the keys again from a " "console on a newer system version."), name);
             return false;
         }
         aes128_ecb_decrypt(kek, title_key, n->key, 16);
@@ -249,7 +246,7 @@ static bool section_key(Nca *n) {
     }
     static const char *AREAS[] = {"application", "ocean", "system"};
     if (h[0x207] > 2) {
-        snprintf(n->err, sizeof(n->err), "%s uses a key area this tool does not know.", n->e->name);
+        snprintf(n->err, sizeof(n->err), tr("%s uses a key area this tool does not know."), n->e->name);
         return false;
     }
     snprintf(name, sizeof(name), "key_area_key_%s_%02x", AREAS[h[0x207]], gen);
@@ -269,7 +266,7 @@ static bool section_key(Nca *n) {
 bool nca_open(Pkg *p, int entry, Nca *n, char *err, size_t errn) {
     memset(n, 0, sizeof(*n));
     if (entry < 0 || entry >= p->count) {
-        snprintf(err, errn, "A file the dump's content list names is missing; the dump is incomplete.");
+        snprintf(err, errn, tr("A file the dump's content list names is missing; the dump is incomplete."));
         return false;
     }
     n->pkg = p;
@@ -277,11 +274,11 @@ bool nca_open(Pkg *p, int entry, Nca *n, char *err, size_t errn) {
     bool plain = false;
     if (!header_of(p, n->e, n->header, &plain)) {
         if (!p->have_header_key)
-            snprintf(err, errn, "prod.keys has no header_key, which %s needs. Put your console's keys file at "
-                     "SD:/switch/prod.keys.", n->e->name);
+            snprintf(err, errn, tr("prod.keys has no header_key, which %s needs. Put your console's keys file at "
+                     "SD:/switch/prod.keys."), n->e->name);
         else
-            snprintf(err, errn, "%s does not decrypt with the header_key in prod.keys: the keys file is wrong or the "
-                     "dump is damaged.", n->e->name);
+            snprintf(err, errn, tr("%s does not decrypt with the header_key in prod.keys: the keys file is wrong or the "
+                     "dump is damaged."), n->e->name);
         return false;
     }
     n->size = n->e->size;
@@ -485,8 +482,8 @@ static bool read_meta_nca(Pkg *p, int entry, char *err, size_t errn) {
                      (p->meta_count++, true);
     }
     free(pfs);
-    if (!ok) snprintf(err, errn, "The content list in %s cannot be read: the keys do not fit this dump, or it is "
-                      "damaged.", p->entries[entry].name);
+    if (!ok) snprintf(err, errn, tr("The content list in %s cannot be read: the keys do not fit this dump, or it is "
+                      "damaged."), p->entries[entry].name);
     nca_close(&n);
     return ok;
 }
@@ -494,14 +491,14 @@ static bool read_meta_nca(Pkg *p, int entry, char *err, size_t errn) {
 static Pkg *open_pkg(PkgReadFn read, void *user, uint64_t size, const char *keys_text, bool need_meta, char *err,
                      size_t errn) {
     Pkg *p = calloc(1, sizeof(Pkg));
-    if (!p) { snprintf(err, errn, "Not enough memory."); return NULL; }
+    if (!p) { snprintf(err, errn, tr("Not enough memory.")); return NULL; }
     p->read = read;
     p->user = user;
     p->size = size;
     p->keys = strdup(keys_text ? keys_text : "");
     uint8_t head[0x200];
     if (size < 0x200 || !rd(p, 0, head, sizeof(head))) {
-        snprintf(err, errn, "The file is only %llu bytes long; that is not a dump.", (unsigned long long)size);
+        snprintf(err, errn, tr("The file is only %llu bytes long; that is not a dump."), (unsigned long long)size);
         goto fail;
     }
     if (!memcmp(head, "PFS0", 4)) {
@@ -513,9 +510,9 @@ static Pkg *open_pkg(PkgReadFn read, void *user, uint64_t size, const char *keys
                       : rd(p, 0x1000, h2, sizeof(h2)) && !memcmp(h2 + 0x100, "HEAD", 4) ? 0x1000 : UINT64_MAX;
         if (base == UINT64_MAX) {
             if (!memcmp(head, "PK", 2) || !memcmp(head, "Rar!", 4) || !memcmp(head, "7z\xbc\xaf\x27\x1c", 6))
-                snprintf(err, errn, "This is an archive (zip, rar or 7z). Unpack it and use the .nsp, .nsz, .xci or "
-                         ".xcz inside.");
-            else snprintf(err, errn, "This is not a game dump (.nsp, .nsz, .xci or .xcz).");
+                snprintf(err, errn, tr("This is an archive (zip, rar or 7z). Unpack it and use the .nsp, .nsz, .xci or "
+                         ".xcz inside."));
+            else snprintf(err, errn, tr("This is not a game dump (.nsp, .nsz, .xci or .xcz)."));
             goto fail;
         }
         if (!read_xci(p, base, err, errn)) goto fail;
@@ -532,11 +529,11 @@ static Pkg *open_pkg(PkgReadFn read, void *user, uint64_t size, const char *keys
         gb(declared, a, sizeof(a));
         gb(size, b, sizeof(b));
         if (size < 1024 * 1024)
-            snprintf(err, errn, "This is a stub, not a dump: its table lists %d files adding up to %s, but the file is "
-                     "%s (the table and nothing else).", p->count, a, b);
+            snprintf(err, errn, tr("This is a stub, not a dump: its table lists %d files adding up to %s, but the file is "
+                     "%s (the table and nothing else)."), p->count, a, b);
         else
-            snprintf(err, errn, "The dump is incomplete: its table lists %s of content, the file holds %s. The "
-                     "download or copy was probably cut short.", a, b);
+            snprintf(err, errn, tr("The dump is incomplete: its table lists %s of content, the file holds %s. The "
+                     "download or copy was probably cut short."), a, b);
         goto fail;
     }
     for (int i = 0; i < p->count; i++) {
@@ -561,23 +558,23 @@ static Pkg *open_pkg(PkgReadFn read, void *user, uint64_t size, const char *keys
         e->key_generation = generation(h);
     }
     if (!ncas) {
-        snprintf(err, errn, "The dump holds no game data (no NCA files).");
+        snprintf(err, errn, tr("The dump holds no game data (no NCA files)."));
         goto fail;
     }
     if (!opened && !p->have_header_key) {
-        snprintf(err, errn, "prod.keys is missing or has no header_key. Put your console's keys file at "
-                 "SD:/switch/prod.keys.");
+        snprintf(err, errn, tr("prod.keys is missing or has no header_key. Put your console's keys file at "
+                 "SD:/switch/prod.keys."));
         goto fail;
     }
     if (!opened) {
-        snprintf(err, errn, "No file of the dump decrypts with the header_key in prod.keys: the keys file is wrong, or "
-                 "the dump is damaged.");
+        snprintf(err, errn, tr("No file of the dump decrypts with the header_key in prod.keys: the keys file is wrong, or "
+                 "the dump is damaged."));
         goto fail;
     }
     for (int i = 0; i < p->count; i++)
         if (p->entries[i].nca && p->entries[i].content_type == NCA_META && !read_meta_nca(p, i, err, errn)) goto fail;
     if (!p->meta_count && need_meta) {
-        snprintf(err, errn, "The dump has no content list (Meta NCA); it is incomplete.");
+        snprintf(err, errn, tr("The dump has no content list (Meta NCA); it is incomplete."));
         goto fail;
     }
     return p;

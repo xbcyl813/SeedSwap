@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "home_prebuild.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +85,7 @@ bool home_prebuild_recovery_write(const uint8_t content[16], const uint8_t place
     snprintf(text, sizeof(text), "content=%s\nplaceholder=%s\nwhere=%s\nprogram=%016llx\n",
              ch, ph, where == HOME_NAND ? "nand" : "sd", (unsigned long long)program_id);
     if (!mkdirs(VFS_SD, dir) || !write_text(VFS_SD, path, text)) {
-        snprintf(err, errn, "The HOME recovery note could not be written (%s).", vfs_last_error());
+        snprintf(err, errn, tr("The HOME recovery note could not be written (%s)."), vfs_last_error());
         return false;
     }
     return true;
@@ -97,7 +98,7 @@ void home_prebuild_recovery_delete(const uint8_t content[16]) {
 }
 
 static void set_error(HomePrebuild *pb, const char *text) {
-    if (!pb->err[0]) snprintf(pb->err, sizeof(pb->err), "%s", text ? text : "write failed");
+    if (!pb->err[0]) snprintf(pb->err, sizeof(pb->err), "%s", text ? text : tr("write failed"));
     pb->failed = true;
 }
 
@@ -112,7 +113,7 @@ static bool level_emit(HomePrebuild *pb, int level) {
     uint64_t off = pb->romfs_at + pb->tree.off[level] + lv->blocks * DATA_BLOCK;
     if (!wb_write(pb->wb, off, lv->buf, DATA_BLOCK)) {
         char text[240];
-        snprintf(text, sizeof(text), "Writing an IVFC hash block failed (%s).", wb_error(pb->wb));
+        snprintf(text, sizeof(text), tr("Writing an IVFC hash block failed (%s)."), wb_error(pb->wb));
         set_error(pb, text);
         return false;
     }
@@ -130,7 +131,7 @@ static bool level_emit(HomePrebuild *pb, int level) {
 static bool level_feed(HomePrebuild *pb, int level, const uint8_t digest[32]) {
     LevelAcc *lv = &pb->lv[level];
     if (lv->fill + 32 > DATA_BLOCK) {
-        set_error(pb, "Internal error: an IVFC hash level overran its block.");
+        set_error(pb, tr("Internal error: an IVFC hash level overran its block."));
         return false;
     }
     memcpy(lv->buf + lv->fill, digest, 32);
@@ -142,7 +143,7 @@ static bool flush_out(HomePrebuild *pb) {
     if (!pb->out_fill) return true;
     if (!wb_write(pb->wb, pb->data_at + pb->out_pos, pb->out, pb->out_fill)) {
         char text[240];
-        snprintf(text, sizeof(text), "Writing the game data into HOME failed (%s).", wb_error(pb->wb));
+        snprintf(text, sizeof(text), tr("Writing the game data into HOME failed (%s)."), wb_error(pb->wb));
         set_error(pb, text);
         return false;
     }
@@ -192,21 +193,21 @@ uint64_t home_prebuild_need(uint64_t romfs_size, uint64_t code_image_size) {
 HomePrebuild *home_prebuild_start(HomeWhere where, uint64_t program_id, uint64_t romfs_size, uint64_t code_image_size,
                                   char *err, size_t errn) {
     if (!romfs_size) {
-        snprintf(err, errn, "The game has no files to prebuild.");
+        snprintf(err, errn, tr("The game has no files to prebuild."));
         return NULL;
     }
     if (!code_image_size || code_image_size > STAGE_EXEFS_MAX) {
-        snprintf(err, errn, "The game's code size for the HOME prebuild is invalid.");
+        snprintf(err, errn, tr("The game's code size for the HOME prebuild is invalid."));
         return NULL;
     }
     home_prebuild_cleanup_orphans();
     if (home_open(where)) {
-        snprintf(err, errn, "The HOME content storage could not be opened (%s).", home_last_error());
+        snprintf(err, errn, tr("The HOME content storage could not be opened (%s)."), home_last_error());
         return NULL;
     }
     HomePrebuild *pb = calloc(1, sizeof(*pb));
     if (!pb) {
-        snprintf(err, errn, "Not enough memory for the HOME prebuild state.");
+        snprintf(err, errn, tr("Not enough memory for the HOME prebuild state."));
         home_close();
         return NULL;
     }
@@ -215,7 +216,7 @@ HomePrebuild *home_prebuild_start(HomeWhere where, uint64_t program_id, uint64_t
     pb->romfs_size = romfs_size;
     pb->code_image_size = code_image_size;
     if (!nupkg_pfs_section_size((size_t)code_image_size, &pb->code_sec)) {
-        snprintf(err, errn, "The game's code section size for the HOME prebuild is invalid.");
+        snprintf(err, errn, tr("The game's code section size for the HOME prebuild is invalid."));
         free(pb);
         home_close();
         return NULL;
@@ -231,7 +232,7 @@ HomePrebuild *home_prebuild_start(HomeWhere where, uint64_t program_id, uint64_t
     memcpy(pb->content_id, digest, 16);
     uint64_t initial = pb->romfs_at + pb->tree.total;
     if (home_placeholder_create(pb->content_id, pb->placeholder, (int64_t)initial)) {
-        snprintf(err, errn, "No room for the game data could be made (%s).", home_last_error());
+        snprintf(err, errn, tr("No room for the game data could be made (%s)."), home_last_error());
         free(pb);
         home_close();
         return NULL;
@@ -243,7 +244,7 @@ HomePrebuild *home_prebuild_start(HomeWhere where, uint64_t program_id, uint64_t
     }
     pb->wb = wb_start(ph_write, pb->placeholder, home_last_error, OUT_CHUNK);
     if (!pb->wb) {
-        snprintf(err, errn, "Not enough memory for the HOME data writer.");
+        snprintf(err, errn, tr("Not enough memory for the HOME data writer."));
         home_prebuild_destroy(pb, true);
         return NULL;
     }
@@ -259,7 +260,7 @@ int home_prebuild_write(void *user, uint64_t off, const void *buf, size_t n) {
     if (!pb || pb->failed || pb->finished) return -1;
     if (off < pb->next || off + n < off || off + n > pb->romfs_size) {
         char text[160];
-        snprintf(text, sizeof(text), "Internal error: HOME prebuild received invalid offsets %llu+%zu at %llu.",
+        snprintf(text, sizeof(text), tr("Internal error: HOME prebuild received invalid offsets %llu+%zu at %llu."),
                  (unsigned long long)off, n, (unsigned long long)pb->next);
         set_error(pb, text);
         return -1;
@@ -275,12 +276,12 @@ int home_prebuild_write(void *user, uint64_t off, const void *buf, size_t n) {
 
 bool home_prebuild_finish_data(HomePrebuild *pb, char *err, size_t errn) {
     if (!pb || pb->failed) {
-        snprintf(err, errn, "%s", pb && pb->err[0] ? pb->err : "The HOME prebuild failed.");
+        snprintf(err, errn, "%s", pb && pb->err[0] ? pb->err : tr("The HOME prebuild failed."));
         return false;
     }
     if (pb->finished) return true;
     if (pb->next != pb->romfs_size) {
-        snprintf(err, errn, "Internal error: HOME prebuild received %llu of %llu bytes.",
+        snprintf(err, errn, tr("Internal error: HOME prebuild received %llu of %llu bytes."),
                  (unsigned long long)pb->next, (unsigned long long)pb->romfs_size);
         return false;
     }
@@ -293,7 +294,7 @@ bool home_prebuild_finish_data(HomePrebuild *pb, char *err, size_t errn) {
         LevelAcc *lv = &pb->lv[level];
         uint64_t logical = lv->blocks * DATA_BLOCK + lv->fill;
         if (logical != pb->tree.size[level]) {
-            snprintf(err, errn, "Internal error: IVFC level %d has %llu of %llu bytes.", level,
+            snprintf(err, errn, tr("Internal error: IVFC level %d has %llu of %llu bytes."), level,
                      (unsigned long long)logical, (unsigned long long)pb->tree.size[level]);
             return false;
         }
@@ -303,7 +304,7 @@ bool home_prebuild_finish_data(HomePrebuild *pb, char *err, size_t errn) {
         }
     }
     if (!wb_finish(pb->wb)) {
-        snprintf(err, errn, "Writing the game data into HOME failed (%s).", wb_error(pb->wb));
+        snprintf(err, errn, tr("Writing the game data into HOME failed (%s)."), wb_error(pb->wb));
         return false;
     }
     pb->finished = true;
@@ -311,7 +312,7 @@ bool home_prebuild_finish_data(HomePrebuild *pb, char *err, size_t errn) {
             (unsigned long long)(pb->romfs_at + pb->tree.total), (double)wb_wait_ms(pb->wb) / 1000);
     return true;
 failed:
-    snprintf(err, errn, "%s", pb->err[0] ? pb->err : "The HOME prebuild failed.");
+    snprintf(err, errn, "%s", pb->err[0] ? pb->err : tr("The HOME prebuild failed."));
     return false;
 }
 

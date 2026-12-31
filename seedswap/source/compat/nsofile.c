@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 #include "nsofile.h"
 
+#include "../i18n.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -241,7 +242,7 @@ static int fail(char *error, size_t error_size, const char *text) {
 int nso_load(const uint8_t *file, size_t file_size, NsoImage *out, char *error, size_t error_size) {
     memset(out, 0, sizeof(*out));
     if (file_size < 0x100 || memcmp(file, "NSO0", 4))
-        return fail(error, error_size, "not an NSO file");
+        return fail(error, error_size, tr("not an NSO file"));
     uint32_t flags = rd32(file + 0x0c);
     uint64_t end = 0;
     for (int i = 0; i < 3; i++) {
@@ -253,13 +254,13 @@ int nso_load(const uint8_t *file, size_t file_size, NsoImage *out, char *error, 
         if (!out->compressed[i])
             out->file_size_of[i] = out->size[i];
         if ((uint64_t)out->file_off[i] + out->file_size_of[i] > file_size)
-            return fail(error, error_size, "an NSO segment lies outside the file");
+            return fail(error, error_size, tr("an NSO segment lies outside the file"));
         if ((uint64_t)out->mem[i] + out->size[i] > end)
             end = (uint64_t)out->mem[i] + out->size[i];
     }
     if (out->mem[0] > out->mem[1] || out->mem[1] > out->mem[2] ||
         (uint64_t)out->mem[0] + out->size[0] > out->mem[1] || (uint64_t)out->mem[1] + out->size[1] > out->mem[2])
-        return fail(error, error_size, "NSO segments overlap or are out of order");
+        return fail(error, error_size, tr("NSO segments overlap or are out of order"));
     out->bss_size = rd32(file + 0x3c);
     out->api_off = rd32(file + 0x88);
     out->api_size = rd32(file + 0x8c);
@@ -267,13 +268,13 @@ int nso_load(const uint8_t *file, size_t file_size, NsoImage *out, char *error, 
     end += out->bss_size;
     out->image_size = (end + 0xfff) & ~(uint64_t)0xfff;
     if (out->image_size > ((uint64_t)1 << 31))
-        return fail(error, error_size, "NSO image is too large");
+        return fail(error, error_size, tr("NSO image is too large"));
     int zbic = (flags & 0x80) && (flags & 7);   /* Switch 2: compressed segments are ZBIC, not LZ4 */
     if (zbic && !zbic_decompress)
-        return fail(error, error_size, "a Switch 2 compressed NSO, which this build cannot read");
+        return fail(error, error_size, tr("a Switch 2 compressed NSO, which this build cannot read"));
     out->image = calloc(1, (size_t)out->image_size);
     if (!out->image)
-        return fail(error, error_size, "not enough memory for the module image");
+        return fail(error, error_size, tr("not enough memory for the module image"));
     for (int i = 0; i < 3; i++) {
         uint8_t *target = out->image + out->mem[i];
         if (out->compressed[i]) {
@@ -281,7 +282,7 @@ int nso_load(const uint8_t *file, size_t file_size, NsoImage *out, char *error, 
             if ((zbic ? zbic_decompress(src, out->file_size_of[i], target, out->size[i])
                       : lz4_decompress(src, out->file_size_of[i], target, out->size[i])) != (long)out->size[i]) {
                 nso_free(out);
-                return fail(error, error_size, "an NSO segment does not decompress");
+                return fail(error, error_size, tr("an NSO segment does not decompress"));
             }
         } else {
             memcpy(target, file + out->file_off[i], out->size[i]);
@@ -291,7 +292,7 @@ int nso_load(const uint8_t *file, size_t file_size, NsoImage *out, char *error, 
             sha256(target, out->size[i], digest);
             if (memcmp(digest, file + 0xa0 + 0x20 * i, 32)) {
                 nso_free(out);
-                return fail(error, error_size, "an NSO segment does not match its hash");
+                return fail(error, error_size, tr("an NSO segment does not match its hash"));
             }
         }
     }

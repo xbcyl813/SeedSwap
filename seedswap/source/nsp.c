@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nsp.h"
-
+
+#include "i18n.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,7 +45,7 @@ uint64_t nsp_base_id(uint64_t tid) {
 
 const char *nsp_kind_name(int kind) {
     switch (kind) {
-    case NSP_BASE: return "Base game";
+    case NSP_BASE: return tr("Base game");
     case NSP_UPDATE: return "Update";
     case NSP_DLC: return "DLC";
     default: return "Unknown";
@@ -216,7 +217,7 @@ static uint32_t nup_edition_code(const NupFolders *t, uint32_t root) {
 bool nsp_inspect(NspInfo *n) {
     n->inspected = true;
     VfsFile *f = vfs_open(VFS_SD, n->path, false);
-    if (!f) { snprintf(n->err, sizeof(n->err), "cannot open: %s", vfs_last_error()); return false; }
+    if (!f) { snprintf(n->err, sizeof(n->err), tr("cannot open: %s"), vfs_last_error()); return false; }
     uint8_t h[0x400];
     size_t got = 0;
     bool ok = vfs_read(f, 0, h, sizeof(h), &got) == 0 && got == sizeof(h) && !memcmp(h, "PFS0", 4);
@@ -229,13 +230,13 @@ bool nsp_inspect(NspInfo *n) {
             vfs_read(f, (int64_t)toc_off, toc_hdr, sizeof(toc_hdr), &got) != 0 ||
             got != sizeof(toc_hdr) || memcmp(toc_hdr, "TOC\x01", 4)) {
             vfs_close(f);
-            snprintf(n->err, sizeof(n->err), "a .nup SeedSwap cannot read");
+            snprintf(n->err, sizeof(n->err), tr("a .nup SeedSwap cannot read"));
             return false;
         }
         uint32_t titles = rd32(toc_hdr + 4);
         if (!titles || titles > 64) {
             vfs_close(f);
-            snprintf(n->err, sizeof(n->err), "a .nup SeedSwap cannot read");
+            snprintf(n->err, sizeof(n->err), tr("a .nup SeedSwap cannot read"));
             return false;
         }
         size_t recs_size = 0x40u * (size_t)titles;
@@ -243,7 +244,7 @@ bool nsp_inspect(NspInfo *n) {
         if (!recs || vfs_read(f, (int64_t)(toc_off + 0x30), recs, recs_size, &got) != 0 || got != recs_size) {
             free(recs);
             vfs_close(f);
-            snprintf(n->err, sizeof(n->err), "a .nup SeedSwap cannot read");
+            snprintf(n->err, sizeof(n->err), tr("a .nup SeedSwap cannot read"));
             return false;
         }
         NupFolders folders = {.f = f};
@@ -327,14 +328,14 @@ bool nsp_inspect(NspInfo *n) {
         bool xci = !memcmp(h + 0x100, "HEAD", 4) ||
                    (vfs_read(f, 0x1000, h, sizeof(h), &got) == 0 && got == sizeof(h) && !memcmp(h + 0x100, "HEAD", 4));
         vfs_close(f);
-        if (!xci) { snprintf(n->err, sizeof(n->err), "not a game dump (no PFS0 table, no cartridge header)"); return false; }
+        if (!xci) { snprintf(n->err, sizeof(n->err), tr("not a game dump (no PFS0 table, no cartridge header)")); return false; }
         if (!n->title_id) n->kind = NSP_BASE;
         n->ok = true;
         return true;
     }
     uint32_t count = ok ? rd32(h + 4) : 0, strsz = ok ? rd32(h + 8) : 0;
     if (!ok || count == 0 || count > 4096 || strsz > 512 * 1024) {
-        snprintf(n->err, sizeof(n->err), "not a PFS0 container");
+        snprintf(n->err, sizeof(n->err), tr("not a PFS0 container"));
         vfs_close(f);
         return false;
     }
@@ -342,7 +343,7 @@ bool nsp_inspect(NspInfo *n) {
     uint8_t *buf = malloc(hsz + 1);
     ok = buf && vfs_read(f, 0, buf, hsz, &got) == 0 && got == hsz;
     vfs_close(f);
-    if (!ok) { free(buf); snprintf(n->err, sizeof(n->err), "short read"); return false; }
+    if (!ok) { free(buf); snprintf(n->err, sizeof(n->err), tr("short read")); return false; }
     buf[hsz] = 0;
     const char *names = (const char *)buf + 0x10 + count * 0x18;
     int64_t data = (int64_t)hsz, end = 0;

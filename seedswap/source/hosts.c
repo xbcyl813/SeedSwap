@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "hosts.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,19 +133,19 @@ bool npdm_acid_covers(const uint8_t *npdm, size_t n, uint64_t id) {
 bool npdm_host_ok(const uint8_t *npdm, size_t n, uint64_t id, const uint8_t *info, size_t in, char *why, size_t whyn) {
     NpdmView v;
     char text[160];
-    if (!npdm_view(npdm, n, &v)) return say(why, whyn, "not an NPDM");
+    if (!npdm_view(npdm, n, &v)) return say(why, whyn, tr("not an NPDM"));
     if (rd64(v.aci + 0x10) != id) {
-        snprintf(text, sizeof(text), "it names %016llx", (unsigned long long)rd64(v.aci + 0x10));
+        snprintf(text, sizeof(text), tr("it names %016llx"), (unsigned long long)rd64(v.aci + 0x10));
         return say(why, whyn, text);
     }
     if (v.key == 0x100) {
-        if (!npdm_acid_signed(npdm, n)) return say(why, whyn, "its ACID signature does not check out");
+        if (!npdm_acid_signed(npdm, n)) return say(why, whyn, tr("its ACID signature does not check out"));
     } else if (!info) {
-        return say(why, whyn, "a Switch 2 host needs its code data as well");
+        return say(why, whyn, tr("a Switch 2 host needs its code data as well"));
     }
     if (id < rd64(v.acid + v.hdr + 0x10) || id > rd64(v.acid + v.hdr + 0x18))
-        return say(why, whyn, "its ACID does not allow it");
-    if (info && !npdm_code_info_ok(npdm, n, info, in)) return say(why, whyn, "its code data does not verify under it");
+        return say(why, whyn, tr("its ACID does not allow it"));
+    if (info && !npdm_code_info_ok(npdm, n, info, in)) return say(why, whyn, tr("its code data does not verify under it"));
     return true;
 }
 
@@ -402,7 +403,7 @@ bool hosts_npdm(const Host *h, uint8_t **out, size_t *n, char *err, size_t errn)
         said = h->id;
     }
     if (h->id == SEEDSOW_TITLE && seedsow_npdm(out, n)) return true;
-    snprintf(text, sizeof(text), "%s's permissions aren't known.", h->name);
+    snprintf(text, sizeof(text), tr("%s's permissions aren't known."), h->name);
     return say(err, errn, text);
 }
 
@@ -681,8 +682,8 @@ bool hosts_patch_check(const char *exefs_path, const char *game_dir, uint64_t ho
         !read_blob(VFS_SD, COMPAT_PATCHER, 64u << 20, &patcher, &patcher_size)) {
         free(ini);
         free(main_file);
-        snprintf(err, errn, "SeedSwap can't tell whether this host's own patches would hit the game: it couldn't get "
-                 "Nintendo's patcher from the console's system. %s", why);
+        snprintf(err, errn, tr("SeedSwap can't tell whether this host's own patches would hit the game: it couldn't get "
+                 "Nintendo's patcher from the console's system. %s"), why);
         return false;
     }
     CompatReport report;
@@ -696,7 +697,7 @@ bool hosts_patch_check(const char *exefs_path, const char *game_dir, uint64_t ho
     free(main_file);
     if (status != CMPT_OK) {
         char text[300];
-        snprintf(text, sizeof(text), "The host's patches couldn't be checked: %s", compat_status_text(status));
+        snprintf(text, sizeof(text), tr("The host's patches couldn't be checked: %s"), compat_status_text(status));
         free(ini);
         return say(err, errn, text);
     }

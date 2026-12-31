@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "users.h"
+#include "i18n.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -31,8 +32,8 @@ static void lower(char *s) {
 }
 
 static const char *refusal(const char *hex) {
-    if (listed(g_exploit, hex)) return "it has the exploit save (config.ini exploit_user)";
-    if (listed(g_kept, hex)) return "it is kept out (config.ini protected_users)";
+    if (listed(g_exploit, hex)) return tr("it has the exploit save (config.ini exploit_user)");
+    if (listed(g_kept, hex)) return tr("it is kept out (config.ini protected_users)");
     return NULL;
 }
 
@@ -161,7 +162,7 @@ bool users_exploit_unknown(void) { return !g_exploit[0]; }
 
 static bool user_label(const Uid *u, const char *hex, char *out, size_t n) {
     if (user_name(u, out, n)) return true;
-    snprintf(out, n, "User %.8s", hex);
+    snprintf(out, n, tr("User %.8s"), hex);
     return false;
 }
 
@@ -239,7 +240,7 @@ const char *users_change_blocker(const Library *L, const UserRow *row) {
         const Game *g = &L->games[i];
         const Host *h = lib_game_host(L, g);
         if (g->builtin || !h) continue;
-        snprintf(why, sizeof(why), "%s is in %s and its save is on %s. Switch %s back to itself first.", g->name, h->name,
+        snprintf(why, sizeof(why), tr("%s is in %s and its save is on %s. Switch %s back to itself first."), g->name, h->name,
                  L->play_user_name, h->name);
         return why;
     }
@@ -285,7 +286,7 @@ bool users_set_play(Library *L, const UserRow *row, char *err, size_t errn) {
         return false;
     }
     if (!config_set("play_user", row->hex)) {
-        snprintf(err, errn, "SD:%s could not be written: %s", CONFIG, vfs_last_error());
+        snprintf(err, errn, tr("SD:%s could not be written: %s"), CONFIG, vfs_last_error());
         return false;
     }
     app_log("play user: %s (%s), was %s", row->hex, row->name, L->play_user_set ? L->play_user_hex : "none");
@@ -295,11 +296,11 @@ bool users_set_play(Library *L, const UserRow *row, char *err, size_t errn) {
 bool users_toggle_kept_out(Library *L, const UserRow *row, char *err, size_t errn) {
     (void)L;
     if (row->exploit) {
-        snprintf(err, errn, "This user is always kept out.");
+        snprintf(err, errn, tr("This user is always kept out."));
         return false;
     }
     if (row->play) {
-        snprintf(err, errn, "This is the play user. Pick another one first.");
+        snprintf(err, errn, tr("This is the play user. Pick another one first."));
         return false;
     }
     char list[400] = "";
@@ -311,13 +312,13 @@ bool users_toggle_kept_out(Library *L, const UserRow *row, char *err, size_t err
                 snprintf(list + strlen(list), sizeof(list) - strlen(list), "%s%s", list[0] ? "," : "", tok);
     } else {
         if (strlen(g_kept) + 34 >= sizeof(list)) {
-            snprintf(err, errn, "Too many users are kept out already.");
+            snprintf(err, errn, tr("Too many users are kept out already."));
             return false;
         }
         snprintf(list, sizeof(list), "%s%s%s", g_kept, g_kept[0] ? "," : "", row->hex);
     }
     if (!config_set("protected_users", list[0] ? list : NULL)) {
-        snprintf(err, errn, "SD:%s could not be written: %s", CONFIG, vfs_last_error());
+        snprintf(err, errn, tr("SD:%s could not be written: %s"), CONFIG, vfs_last_error());
         return false;
     }
     app_log("%s %s (%s)", row->kept_out ? "let in again:" : "kept out:", row->hex, row->name);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#include "mods.h"
+#include "mods.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -615,18 +616,18 @@ static int64_t make_dir(Tables *t, const char *path, int *made, char *err, size_
         const char *slash = strchr(path, '/');
         size_t n = slash ? (size_t)(slash - path) : strlen(path);
         if (!good_name(path, n)) {
-            snprintf(err, errn, "A mod has a folder name the game can't use (%.*s).", (int)(n > 40 ? 40 : n), path);
+            snprintf(err, errn, tr("A mod has a folder name the game can't use (%.*s)."), (int)(n > 40 ? 40 : n), path);
             return -1;
         }
         int64_t next = find_dir_rec(t, at, path, n);
         if (next < 0) {
             if (find_file_rec(t, at, path, n) >= 0) {
-                snprintf(err, errn, "A mod has a folder where the game has a file (%.*s).", (int)(n > 60 ? 60 : n), path);
+                snprintf(err, errn, tr("A mod has a folder where the game has a file (%.*s)."), (int)(n > 60 ? 60 : n), path);
                 return -1;
             }
             uint64_t rec = t->dm_size, size = align_up(DIR_FIXED + n, 4);
             if (rec + size > t->dm_cap) {
-                snprintf(err, errn, "Internal error: no room for a new RomFS folder.");
+                snprintf(err, errn, tr("Internal error: no room for a new RomFS folder."));
                 return -1;
             }
             uint8_t *d = t->dm + rec;
@@ -684,12 +685,12 @@ static bool romfs_mod_plan(VfsFile *f, const uint8_t header[0x50], uint64_t appe
     }
     Tables t;
     if (!tables_read(f, header, dm_extra, fm_extra, &t)) {
-        snprintf(err, errn, "The game's romfs.bin doesn't have RomFS tables SeedSwap can read.");
+        snprintf(err, errn, tr("The game's romfs.bin doesn't have RomFS tables SeedSwap can read."));
         return false;
     }
     p->offset = calloc((size_t)(n ? n : 1), sizeof(uint64_t));
     if (!p->offset) {
-        snprintf(err, errn, "Not enough memory for the mods.");
+        snprintf(err, errn, tr("Not enough memory for the mods."));
         tables_free(&t);
         return false;
     }
@@ -702,13 +703,13 @@ static bool romfs_mod_plan(VfsFile *f, const uint8_t header[0x50], uint64_t appe
         char dir[PATH_LEN];
         snprintf(dir, sizeof(dir), "%.*s", (int)(slash ? slash - path : 0), path);
         if (!good_name(name, nl)) {
-            snprintf(err, errn, "A mod has a file name the game can't use (%.40s).", name);
+            snprintf(err, errn, tr("A mod has a file name the game can't use (%.40s)."), name);
             goto done;
         }
         int64_t d = make_dir(&t, dir, &p->dirs, err, errn);
         if (d < 0) goto done;
         if (find_dir_rec(&t, (uint32_t)d, name, nl) >= 0) {
-            snprintf(err, errn, "A mod has a file where the game has a folder (%.60s).", path);
+            snprintf(err, errn, tr("A mod has a file where the game has a folder (%.60s)."), path);
             goto done;
         }
         at = align_up(at, 16);
@@ -722,7 +723,7 @@ static bool romfs_mod_plan(VfsFile *f, const uint8_t header[0x50], uint64_t appe
         } else {
             uint64_t rec = t.fm_size, size = align_up(FILE_FIXED + nl, 4);
             if (rec + size > t.fm_cap) {
-                snprintf(err, errn, "Internal error: no room for a new RomFS file.");
+                snprintf(err, errn, tr("Internal error: no room for a new RomFS file."));
                 goto done;
             }
             uint8_t *fr = t.fm + rec;
@@ -746,7 +747,7 @@ static bool romfs_mod_plan(VfsFile *f, const uint8_t header[0x50], uint64_t appe
         size_t total = (size_t)(t.h[2] + t.dm_size + t.h[6] + t.fm_size);
         p->tables = malloc(total);
         if (!p->tables) {
-            snprintf(err, errn, "Not enough memory for the new RomFS tables.");
+            snprintf(err, errn, tr("Not enough memory for the new RomFS tables."));
             goto done;
         }
         uint8_t *o = p->tables;
@@ -818,11 +819,11 @@ bool ips_parse(const uint8_t *d, size_t n, IpsPatch *out, char *err, size_t errn
     memset(out, 0, sizeof(*out));
     bool wide = n >= 5 && !memcmp(d, "IPS32", 5);
     if (!wide && !(n >= 5 && !memcmp(d, "PATCH", 5))) {
-        snprintf(err, errn, "not an IPS or IPS32 patch");
+        snprintf(err, errn, tr("not an IPS or IPS32 patch"));
         return false;
     }
     if (!(out->store = malloc(n ? n : 1))) {
-        snprintf(err, errn, "not enough memory");
+        snprintf(err, errn, tr("not enough memory"));
         return false;
     }
     memcpy(out->store, d, n);
@@ -830,7 +831,7 @@ bool ips_parse(const uint8_t *d, size_t n, IpsPatch *out, char *err, size_t errn
     size_t at = 5, ow = wide ? 4 : 3;
     for (;;) {
         if (at + ow > n) {
-            snprintf(err, errn, "the patch ends without its end mark");
+            snprintf(err, errn, tr("the patch ends without its end mark"));
             goto bad;
         }
         uint32_t off = wide ? (uint32_t)b[at] << 24 | (uint32_t)b[at + 1] << 16 | (uint32_t)b[at + 2] << 8 | b[at + 3]
@@ -838,7 +839,7 @@ bool ips_parse(const uint8_t *d, size_t n, IpsPatch *out, char *err, size_t errn
         if ((wide && off == 0x45454f46u) || (!wide && off == 0x454f46u)) break;
         at += ow;
         if (at + 2 > n) {
-            snprintf(err, errn, "the patch is cut short");
+            snprintf(err, errn, tr("the patch is cut short"));
             goto bad;
         }
         uint32_t size = (uint32_t)b[at] << 8 | b[at + 1];
@@ -846,14 +847,14 @@ bool ips_parse(const uint8_t *d, size_t n, IpsPatch *out, char *err, size_t errn
         bool ok;
         if (size) {
             if (at + size > n) {
-                snprintf(err, errn, "the patch is cut short");
+                snprintf(err, errn, tr("the patch is cut short"));
                 goto bad;
             }
             ok = ips_push(out, off, size, b + at, 0);
             at += size;
         } else {
             if (at + 3 > n) {
-                snprintf(err, errn, "the patch is cut short");
+                snprintf(err, errn, tr("the patch is cut short"));
                 goto bad;
             }
             uint32_t run = (uint32_t)b[at] << 8 | b[at + 1];
@@ -861,7 +862,7 @@ bool ips_parse(const uint8_t *d, size_t n, IpsPatch *out, char *err, size_t errn
             at += 3;
         }
         if (!ok) {
-            snprintf(err, errn, "not enough memory");
+            snprintf(err, errn, tr("not enough memory"));
             goto bad;
         }
     }
@@ -955,7 +956,7 @@ bool pchtxt_parse(const char *text, size_t n, IpsPatch *out, char *err, size_t e
     memset(out, 0, sizeof(*out));
     if (n >= 3 && (uint8_t)text[0] == 0xef && (uint8_t)text[1] == 0xbb && (uint8_t)text[2] == 0xbf) text += 3, n -= 3;
     if (!(out->store = malloc(n + 16))) {
-        snprintf(err, errn, "not enough memory");
+        snprintf(err, errn, tr("not enough memory"));
         return false;
     }
     size_t used = 0;
@@ -978,11 +979,11 @@ bool pchtxt_parse(const char *text, size_t n, IpsPatch *out, char *err, size_t e
             while (rest < len && (s[rest] == ' ' || s[rest] == '\t')) rest++;
             uint8_t id[32];
             if (rest != len || !build_id(s + 8, k - 8, id)) {
-                snprintf(err, errn, "line %d: a bad @nsobid", line_no);
+                snprintf(err, errn, tr("line %d: a bad @nsobid"), line_no);
                 goto bad;
             }
             if (out->have_id && memcmp(id, out->build_id, 32)) {
-                snprintf(err, errn, "line %d: more than one build ID", line_no);
+                snprintf(err, errn, tr("line %d: more than one build ID"), line_no);
                 goto bad;
             }
             memcpy(out->build_id, id, 32);
@@ -1009,13 +1010,13 @@ bool pchtxt_parse(const char *text, size_t n, IpsPatch *out, char *err, size_t e
                 long long val = strtoll(hex ? q + 2 : q, &endp, hex ? 16 : 10);
                 if (neg) val = -val;
                 if (*q < '0' || *q > '9' || endp == (hex ? q + 2 : q) || *endp || (hex && hexval(q[2]) < 0)) {
-                    snprintf(err, errn, "line %d: a bad offset_shift", line_no);
+                    snprintf(err, errn, tr("line %d: a bad offset_shift"), line_no);
                     goto bad;
                 }
                 shift = val;
                 continue;
             }
-            snprintf(err, errn, "line %d: a flag SeedSwap doesn't know", line_no);
+            snprintf(err, errn, tr("line %d: a flag SeedSwap doesn't know"), line_no);
             goto bad;
         }
         if (s[0] == '@') {
@@ -1024,14 +1025,14 @@ bool pchtxt_parse(const char *text, size_t n, IpsPatch *out, char *err, size_t e
             bool known = false;
             for (size_t k = 0; k < sizeof(ENDIAN) / sizeof(*ENDIAN); k++) known |= pch_word(s, len, ENDIAN[k]);
             if (known) continue;
-            snprintf(err, errn, "line %d: a directive SeedSwap doesn't know", line_no);
+            snprintf(err, errn, tr("line %d: a directive SeedSwap doesn't know"), line_no);
             goto bad;
         }
         if (!enabled) continue;
         size_t k = 0;
         while (k < len && k < 8 && hexval(s[k]) >= 0) k++;
         if (!k || k >= len || (s[k] != ' ' && s[k] != '\t')) {
-            snprintf(err, errn, "line %d: expected an offset and bytes", line_no);
+            snprintf(err, errn, tr("line %d: expected an offset and bytes"), line_no);
             goto bad;
         }
         uint64_t off = 0;
@@ -1660,7 +1661,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         snprintf(v, sizeof(v), "%lld", (long long)append_at);
         ini_set(&ini, "romfs_size", v);
         if (!ini_write(game_dir, ini)) {
-            snprintf(err, errn, "mods.ini could not be written.");
+            snprintf(err, errn, tr("mods.ini could not be written."));
             goto out;
         }
         buf = malloc(CHUNK);
@@ -1737,7 +1738,7 @@ static bool apply_gathered(const char *folder, const char *game_dir, Gathered *g
         ini_set(&ini, "romfs_size", NULL);
     }
     if (!ini_write(game_dir, ini)) {
-        snprintf(err, errn, "mods.ini could not be written.");
+        snprintf(err, errn, tr("mods.ini could not be written."));
         if (changed[0] || added[0]) {
             char e2[200];
             code_undo(exefs, game_dir, changed, added, e2, sizeof(e2));
@@ -1812,7 +1813,7 @@ bool mods_remove(const char *folder, const char *game_dir, char *err, size_t err
         ini_set(&ini, "code_off", NULL);
     }
     if (!ini_write(game_dir, ini) && ok) {
-        snprintf(err, errn, "mods.ini could not be written.");
+        snprintf(err, errn, tr("mods.ini could not be written."));
         ok = false;
     }
     free(ini);
@@ -2088,7 +2089,7 @@ bool mods_kaihen_remove(const char *rec_dir, uint64_t title_id, char *err, size_
     ini_set(&ini, "applied", NULL);
     bool ok = ini_write(rec_dir, ini);
     free(ini);
-    if (!ok) snprintf(err, errn, "mods.ini could not be written.");
+    if (!ok) snprintf(err, errn, tr("mods.ini could not be written."));
     else app_log("mods: taken out of kaiHEN's folder for %016llx", (unsigned long long)title_id);
     return ok;
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "titleinfo.h"
+#include "i18n.h"
 
 #include <ctype.h>
 #include <json-c/json.h>
@@ -114,10 +115,10 @@ bool titleinfo_parse_store_icon(const char *html, char *out, size_t outn) {
     char url[1024];
     memcpy(url, p, (size_t)(q - p));
     url[q - p] = 0;
-    const char *tr = strstr(url, "/q_auto/f_auto/");
-    if (!tr) return false;
-    snprintf(out, outn, "%.*s/c_fill,w_%d,h_%d/f_jpg/q_92/%s", (int)(tr - url), url, TITLEINFO_ICON_SIZE,
-             TITLEINFO_ICON_SIZE, tr + strlen("/q_auto/f_auto/"));
+    const char *tail = strstr(url, "/q_auto/f_auto/");
+    if (!tail) return false;
+    snprintf(out, outn, "%.*s/c_fill,w_%d,h_%d/f_jpg/q_92/%s", (int)(tail - url), url, TITLEINFO_ICON_SIZE,
+             TITLEINFO_ICON_SIZE, tail + strlen("/q_auto/f_auto/"));
     return true;
 }
 
@@ -508,7 +509,7 @@ static bool fetch_text(const char *url, char **out, HttpsProgressFn progress, vo
     char *text = realloc(page, n + 1);
     if (!text) {
         free(page);
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return false;
     }
     text[n] = 0;
@@ -533,7 +534,7 @@ bool titleinfo_fetch_name(uint64_t id, char *out, size_t outn, HttpsProgressFn p
         if (s1) ok = titleinfo_parse_switchbrew(text, s1, out, outn);
     }
     free(text);
-    if (!ok) snprintf(err, errn, "switchbrew's title list has no name for %016llX.", (unsigned long long)id);
+    if (!ok) snprintf(err, errn, tr("switchbrew's title list has no name for %016llX."), (unsigned long long)id);
     return ok;
 }
 
@@ -590,7 +591,7 @@ bool titleinfo_fetch_icon(uint64_t id, uint8_t **jpeg, size_t *jn, char *name, s
     }
     free(text);
     if (!found) {
-        snprintf(err, errn, "Nintendo's US store has no icon for %016llX.", (unsigned long long)id);
+        snprintf(err, errn, tr("Nintendo's US store has no icon for %016llX."), (unsigned long long)id);
         return false;
     }
     uint8_t *img = NULL;
@@ -603,6 +604,6 @@ bool titleinfo_fetch_icon(uint64_t id, uint8_t **jpeg, size_t *jn, char *name, s
     }
     bool ok = titleinfo_icon_from_image(img, n, jpeg, jn);
     free(img);
-    if (!ok) snprintf(err, errn, "The store's icon could not be read.");
+    if (!ok) snprintf(err, errn, tr("The store's icon could not be read."));
     return ok;
 }

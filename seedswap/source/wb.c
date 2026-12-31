@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "wb.h"
+#include "i18n.h"
 #include "crypto.h"
 #include "platform.h"
 
@@ -49,7 +50,7 @@ static void write_slot(Wb *w, int slot, uint64_t off, size_t n) {
     if (__atomic_load_n(&w->failed, __ATOMIC_ACQUIRE) || __atomic_load_n(&w->stop, __ATOMIC_ACQUIRE)) return;
     if (w->write(w->user, off, w->buf[slot], n) != 0) {
         const char *why = w->why ? w->why() : NULL;
-        snprintf(w->err, sizeof(w->err), "%s", why && *why ? why : "write failed");
+        snprintf(w->err, sizeof(w->err), "%s", why && *why ? why : tr("write failed"));
         __atomic_store_n(&w->failed, 1, __ATOMIC_RELEASE);
         return;
     }

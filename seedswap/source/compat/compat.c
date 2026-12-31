@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 #include "compat.h"
 
+#include "../i18n.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,10 +10,10 @@
 
 const char *compat_status_text(int status) {
     switch (status) {
-    case COMPAT_BAD_EXEFS: return "the game's exefs.nsp could not be read";
-    case COMPAT_OUTSIDE_TEXT: return "the patcher changed something outside the game's code";
+    case COMPAT_BAD_EXEFS: return tr("the game's exefs.nsp could not be read");
+    case COMPAT_OUTSIDE_TEXT: return tr("the patcher changed something outside the game's code");
     case COMPAT_NO_ROOM: return "the patched game does not fit in its exefs.nsp";
-    case COMPAT_VERIFY_FAILED: return "the patched game did not read back correctly";
+    case COMPAT_VERIFY_FAILED: return tr("the patched game did not read back correctly");
     default: return cmpt_status_text(status);
     }
 }

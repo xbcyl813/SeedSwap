@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "compat_game.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +37,7 @@ static int watch_tick(void *user, float frac, uint64_t steps) {
     if (g_watch.cb) {
         unsigned s = (unsigned)((plat_ms() - g_watch.start) / 1000);
         char text[96];
-        snprintf(text, sizeof(text), "Nintendo's patcher is running: %u:%02u. B stops it.", s / 60, s % 60);
+        snprintf(text, sizeof(text), tr("Nintendo's patcher is running: %u:%02u. B stops it."), s / 60, s % 60);
         g_watch.cb(g_watch.from + (g_watch.to - g_watch.from) * frac, text);
     }
     return plat_poll_stop() ? 1 : 0;
@@ -61,12 +62,12 @@ bool compat_ensure_patcher(bool at_start, char *err, size_t errn) {
     bool dir = false;
     int64_t size = 0;
     if (at_start && vfs_stat(VFS_SD, COMPAT_PATCHER_TRY, &dir, &size) == 0) {
-        snprintf(err, errn, "An earlier copy of the system's patcher didn't finish.");
+        snprintf(err, errn, tr("An earlier copy of the system's patcher didn't finish."));
         return false;
     }
     vfs_delete(VFS_SD, COMPAT_PATCHER_TRY);
     if (!mkdirs(VFS_SD, SYSTEM_DIR) || vfs_create(VFS_SD, COMPAT_PATCHER_TRY, 0) != 0) {
-        snprintf(err, errn, "SD:%s/system can't be written (%s).", SS_ROOT, vfs_last_error());
+        snprintf(err, errn, tr("SD:%s/system can't be written (%s)."), SS_ROOT, vfs_last_error());
         return false;
     }
     uint8_t *data = NULL;
@@ -84,7 +85,7 @@ bool compat_ensure_patcher(bool at_start, char *err, size_t errn) {
         sha256(data, n, digest);
         hex16(digest, hex);
         free(data);
-        snprintf(err, errn, "SeedSwap doesn't know this system version's patcher yet (%s).", hex);
+        snprintf(err, errn, tr("SeedSwap doesn't know this system version's patcher yet (%s)."), hex);
         app_log("patcher copy: unknown build %s, %zu bytes", hex, n);
         return false;
     }
@@ -104,7 +105,7 @@ bool compat_ensure_patcher(bool at_start, char *err, size_t errn) {
     free(data);
     if (!ok || vfs_rename(VFS_SD, part, COMPAT_PATCHER) != 0) {
         vfs_delete(VFS_SD, part);
-        snprintf(err, errn, "The patcher couldn't be written to the SD card (%s).", vfs_last_error());
+        snprintf(err, errn, tr("The patcher couldn't be written to the SD card (%s)."), vfs_last_error());
         app_log("patcher copy: %s", err);
         return false;
     }
@@ -265,7 +266,7 @@ static bool write_image(VfsFile *old, const Exefs *x, const uint8_t *new_main, s
             sha256_update(&ctx, src, n);
             at += (int64_t)n;
             done += n;
-            if (cb) cb(0.35f + 0.35f * (float)at / (float)x->file_size, "Writing the patched game…");
+            if (cb) cb(0.35f + 0.35f * (float)at / (float)x->file_size, tr("Writing the patched game…"));
         }
     }
     memset(buf, 0, CHUNK);
@@ -274,7 +275,7 @@ static bool write_image(VfsFile *old, const Exefs *x, const uint8_t *new_main, s
         ok = vfs_write(f, at, buf, n) == 0;
         sha256_update(&ctx, buf, n);
         at += (int64_t)n;
-        if (cb) cb(0.35f + 0.35f * (float)at / (float)x->file_size, "Writing the patched game…");
+        if (cb) cb(0.35f + 0.35f * (float)at / (float)x->file_size, tr("Writing the patched game…"));
     }
     ok = ok && vfs_flush(f) == 0;
     if (f) vfs_close(f);
@@ -294,7 +295,7 @@ static bool hash_file(const char *path, int64_t expect_size, uint8_t digest[32],
         ok = read_at(f, at, buf, n);
         sha256_update(&ctx, buf, n);
         at += (int64_t)n;
-        if (cb) cb(0.7f + 0.28f * (float)at / (float)expect_size, "Reading it back…");
+        if (cb) cb(0.7f + 0.28f * (float)at / (float)expect_size, tr("Reading it back…"));
     }
     sha256_final(&ctx, digest);
     free(buf);
@@ -310,7 +311,7 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
     size_t patcher_size = 0;
     if (!read_blob(VFS_SD, COMPAT_PATCHER, 8 * 1024 * 1024, &patcher, &patcher_size)) {
         out->state = COMPAT_ST_NO_PATCHER;
-        snprintf(err, errn, "The console's patcher is not on the SD card (%s).", COMPAT_PATCHER);
+        snprintf(err, errn, tr("The console's patcher is not on the SD card (%s)."), COMPAT_PATCHER);
         return false;
     }
 
@@ -321,7 +322,7 @@ bool compat_run(const char *exefs_path, const char *game_dir, uint64_t program_i
     Exefs *x = malloc(sizeof(*x));
     VfsFile *f = vfs_open(VFS_SD, exefs_path, false);
     if (!x || !f || !exefs_open(f, x) || !exefs_key(f, x, key)) {
-        stop(out, game_dir, NULL, err, errn, "The game's exefs.nsp could not be read.");
+        stop(out, game_dir, NULL, err, errn, tr("The game's exefs.nsp could not be read."));
         goto done;
     }
     {
@@ -463,17 +464,17 @@ bool compat_revert(const char *exefs_path, const char *game_dir, CompatInfo *out
     snprintf(kept, sizeof(kept), "%s/" COMPAT_ORIGINAL, game_dir);
     snprintf(aside, sizeof(aside), "%s.undo", exefs_path);
     if (vfs_stat(VFS_SD, kept, &dir, &kept_size) != 0 || dir) {
-        snprintf(err, errn, "The image from before the patches is not on the SD card.");
+        snprintf(err, errn, tr("The image from before the patches is not on the SD card."));
         return false;
     }
     if (vfs_stat(VFS_SD, exefs_path, &dir, &cur_size) != 0 || cur_size != kept_size) {
-        snprintf(err, errn, "The kept image has another size than the current one; left alone.");
+        snprintf(err, errn, tr("The kept image has another size than the current one; left alone."));
         return false;
     }
     vfs_delete(VFS_SD, aside);
     if (vfs_rename(VFS_SD, exefs_path, aside) != 0 || vfs_rename(VFS_SD, kept, exefs_path) != 0) {
         vfs_rename(VFS_SD, aside, exefs_path);
-        snprintf(err, errn, "The files could not be moved.");
+        snprintf(err, errn, tr("The files could not be moved."));
         return false;
     }
     vfs_delete(VFS_SD, aside);

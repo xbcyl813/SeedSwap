@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "compat_words.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -348,7 +349,7 @@ bool cw_parse(const uint8_t *data, size_t size, CwInfo *out, char *err, size_t e
         const uint8_t *json;
         size_t n;
         if (!romfs_find(data, size, NAME, &json, &n)) {
-            snprintf(err, errn, "the system data holds no " NAME);
+            snprintf(err, errn, tr("the system data holds no " NAME));
             return false;
         }
         data = json;
@@ -361,12 +362,12 @@ bool cw_parse(const uint8_t *data, size_t size, CwInfo *out, char *err, size_t e
     js_ws(&j);
     if (!ok || j.p != j.end) {
         cw_free(out);
-        snprintf(err, errn, NAME " is not valid JSON");
+        snprintf(err, errn, tr(NAME " is not valid JSON"));
         return false;
     }
     if (!d.seen) {
         cw_free(out);
-        snprintf(err, errn, NAME " has no list of records");
+        snprintf(err, errn, tr(NAME " has no list of records"));
         return false;
     }
     return true;
@@ -407,7 +408,7 @@ static uint8_t *read_source(size_t *n, int *state, char *why, size_t whyn) {
     FsStorage st;
     Result rc = fsOpenDataStorageByDataId(&st, CW_DATA_ID, NcmStorageId_BuiltInSystem);
     if (R_FAILED(rc)) {
-        snprintf(why, whyn, "system data 0400000000000848 could not be opened (%08x)", (unsigned)rc);
+        snprintf(why, whyn, tr("system data 0400000000000848 could not be opened (%08x)"), (unsigned)rc);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -419,7 +420,7 @@ static uint8_t *read_source(size_t *n, int *state, char *why, size_t whyn) {
     fsStorageClose(&st);
     if (R_FAILED(rc)) {
         free(buf);
-        snprintf(why, whyn, "system data 0400000000000848 could not be read (%08x)", (unsigned)rc);
+        snprintf(why, whyn, tr("system data 0400000000000848 could not be read (%08x)"), (unsigned)rc);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -440,7 +441,7 @@ static uint8_t *read_source(size_t *n, int *state, char *why, size_t whyn) {
     }
     if (f) fclose(f);
     if (!buf) {
-        snprintf(why, whyn, "%s could not be read", path);
+        snprintf(why, whyn, tr("%s could not be read"), path);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -467,7 +468,7 @@ int cw_for_game(uint64_t program_id, uint64_t app_id, uint64_t version, CompatWo
         return state;
     }
     if (cw_lookup(&info, program_id, app_id, version, out)) return CW_FOUND;
-    snprintf(why, whyn, out->record_id ? "the record has no application-layer settings" : "no record for this game");
+    snprintf(why, whyn, out->record_id ? tr("the record has no application-layer settings") : tr("no record for this game"));
     return CW_NONE;
 }
 

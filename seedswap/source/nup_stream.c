@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nup_stream.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +27,7 @@ void nup_stream_init(NupStream *s, const char *name, uint64_t size) {
     s->size = size;
     s->ring = malloc(NUP_STREAM_RING_SIZE);
     s->history = malloc(NUP_STREAM_HISTORY_SIZE);
-    if (!s->ring || !s->history) nup_stream_fail(s, "Not enough memory for the NUP stream buffer.");
+    if (!s->ring || !s->history) nup_stream_fail(s, tr("Not enough memory for the NUP stream buffer."));
 }
 
 void nup_stream_destroy(NupStream *s) {
@@ -40,7 +41,7 @@ void nup_stream_destroy(NupStream *s) {
 }
 
 static void fail_locked(NupStream *s, const char *reason) {
-    if (!s->error[0]) snprintf(s->error, sizeof(s->error), "%s", reason ? reason : "NUP stream failed.");
+    if (!s->error[0]) snprintf(s->error, sizeof(s->error), "%s", reason ? reason : tr("NUP stream failed."));
     s->failed = true;
     s->eof = true;
     wake(s);
@@ -56,7 +57,7 @@ void nup_stream_finish(NupStream *s) {
     mutexLock(&s->mutex);
     s->eof = true;
     if (s->write_pos != s->size && !s->error[0])
-        snprintf(s->error, sizeof(s->error), "The NUP ended at %llu of %llu bytes.",
+        snprintf(s->error, sizeof(s->error), tr("The NUP ended at %llu of %llu bytes."),
                  (unsigned long long)s->write_pos, (unsigned long long)s->size);
     s->failed = s->write_pos != s->size;
     wake(s);
@@ -82,11 +83,11 @@ static bool prepare_span(NupStream *s, size_t index, uint64_t off, uint64_t size
     sp->size = size;
     sp->data = malloc(size ? (size_t)size : 1);
     if (!sp->data) {
-        fail_locked(s, "Not enough memory for the NUP code/control cache.");
+        fail_locked(s, tr("Not enough memory for the NUP code/control cache."));
         return false;
     }
     if (off + size <= s->read_pos) {
-        fail_locked(s, "A code/control range was read before the stream cache was ready.");
+        fail_locked(s, tr("A code/control range was read before the stream cache was ready."));
         return false;
     }
     uint64_t begin = s->read_pos > off ? s->read_pos : off;
@@ -116,7 +117,7 @@ bool nup_stream_prepare(NupStream *s, Nup *n, char *err, size_t errn) {
     if (base && base != t && base->record_size) records++;
     s->spans = calloc(count + records, sizeof(*s->spans));
     if (!s->spans) {
-        fail_locked(s, "Not enough memory for the NUP stream index.");
+        fail_locked(s, tr("Not enough memory for the NUP stream index."));
         mutexUnlock(&s->mutex);
         return false;
     }
@@ -125,7 +126,7 @@ bool nup_stream_prepare(NupStream *s, Nup *n, char *err, size_t errn) {
     for (size_t i = 0; i < count && ok; i++) {
         uint64_t off = 0, stored = 0;
         if (!nup_exefs_span(n, t, i, &off, &stored)) {
-            snprintf(err, errn, "The NUP's code index is damaged.");
+            snprintf(err, errn, tr("The NUP's code index is damaged."));
             ok = false;
             break;
         }
@@ -327,8 +328,7 @@ static int nup_stream_read_impl(void *user, uint64_t off, void *buf, size_t n, b
                     mutexUnlock(&s->mutex);
                     return -1;
                 }
-                fail_locked(s, "The .nup keeps part of its code too far from the rest to install it while it arrives. "
-                               "Copy it to the SD card and convert it there.");
+                fail_locked(s, tr("The .nup keeps part of its code too far from the rest to install it while it arrives. " "Copy it to the SD card and convert it there."));
                 break;
             }
             condvarWait(&s->cv, &s->mutex);
@@ -351,12 +351,11 @@ static int nup_stream_read_impl(void *user, uint64_t off, void *buf, size_t n, b
         }
         if (off < s->read_pos) {
             char backward[220];
-            snprintf(backward, sizeof(backward), "The NUP converter asked for an uncached backward read (off=%llu, read=%llu, len=%zu); the stream was stopped instead of risking corrupt output.",
+            snprintf(backward, sizeof(backward), tr("The NUP converter asked for an uncached backward read (off=%llu, read=%llu, len=%zu); the stream was stopped instead of risking corrupt output."),
                      (unsigned long long)off, (unsigned long long)s->read_pos, n);
             app_log("MTP stream: %s (history=%llu+%llu toc_filled=%zu)", backward,
                     (unsigned long long)s->history_start, (unsigned long long)s->history_len, s->toc_filled);
-            fail_locked(s, "This .nup's files are in an order that can't be installed while it arrives. Copy it to the "
-                           "SD card and convert it there.");
+            fail_locked(s, tr("This .nup's files are in an order that can't be installed while it arrives. Copy it to the " "SD card and convert it there."));
         } else {
             size_t done = 0;
             while (done < n && !s->failed) {

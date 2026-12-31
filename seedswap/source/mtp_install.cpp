@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "mtp_install.h"
+#include "i18n.h"
 
 #include <haze.hpp>
 #include <algorithm>
@@ -173,7 +174,7 @@ struct MtpJob {
     bool busy_now(char *err, size_t errn) {
         mutexLock(&mutex);
         bool b = busy_locked();
-        if (b) snprintf(err, errn, "A .nup is still being received or installed.");
+        if (b) snprintf(err, errn, tr("A .nup is still being received or installed."));
         else if (thread_done) reset_locked();
         mutexUnlock(&mutex);
         return b;
@@ -210,7 +211,7 @@ struct MtpJob {
         app_log("MTP: failed: %s (stream: %s)", text ? text : "Unknown error", nup_stream_error(&stream));
         mutexLock(&mutex);
         set_locked(JobState::Failed, text);
-        snprintf(error, sizeof(error), "%s", text ? text : "Unknown error");
+        snprintf(error, sizeof(error), "%s", text ? text : tr("Unknown error"));
         nup_stream_fail(&stream, text);
         thread_done = true;
         g_changed = true;
@@ -273,7 +274,7 @@ struct MtpJob {
         nup_close(n);
         if (!prepared) { fail(why[0] ? why : nup_stream_error(&stream)); return; }
         mutexLock(&mutex);
-        set_locked(JobState::Converting, "Reading the NUP table");
+        set_locked(JobState::Converting, tr("Reading the NUP table"));
         mutexUnlock(&mutex);
         if (!convert_plan_stream(L, &stream, &plan, why, sizeof(why))) { fail(why); return; }
         const char *block = convert_blocker(L, &plan, 0, false);
@@ -285,7 +286,7 @@ struct MtpJob {
             home_close();
         }
         if (existing > 0 || home_is_ours(app_id)) {
-            snprintf(why, sizeof(why), "%016llX is already on HOME. Remove it there first.", (unsigned long long)app_id);
+            snprintf(why, sizeof(why), tr("%016llX is already on HOME. Remove it there first."), (unsigned long long)app_id);
             fail(why);
             return;
         }
@@ -359,7 +360,7 @@ struct MtpJob {
             }
         }
         mutexLock(&mutex);
-        set_locked(JobState::Installing, "Building the HOME package");
+        set_locked(JobState::Installing, tr("Building the HOME package"));
         mutexUnlock(&mutex);
         finish_home();
     }
@@ -397,7 +398,7 @@ struct MtpJob {
             home_close();
         }
         if (existing > 0 || home_is_ours(app)) {
-            snprintf(why, sizeof(why), "%016llX is already on HOME. Remove it there first.", (unsigned long long)app);
+            snprintf(why, sizeof(why), tr("%016llX is already on HOME. Remove it there first."), (unsigned long long)app);
             drop_prebuild(true);
             cleanup_direct_temp();
             fail(why);
@@ -469,13 +470,13 @@ struct MtpJob {
         mutexLock(&mutex);
         if (thread_done) reset_locked();
         if (busy_locked()) {
-            snprintf(err, errn, "Another NUP is still being received or installed.");
+            snprintf(err, errn, tr("Another NUP is still being received or installed."));
             mutexUnlock(&mutex);
             return false;
         }
         reset_locked();
         if (ui_busy()) {
-            snprintf(err, errn, "SeedSwap is putting another game on HOME. Send this one when it's done.");
+            snprintf(err, errn, tr("SeedSwap is putting another game on HOME. Send this one when it's done."));
             mutexUnlock(&mutex);
             return false;
         }
@@ -491,14 +492,14 @@ struct MtpJob {
         session_file_size = size;
         session_file_valid = true;
         if (!stream.ring) {
-            snprintf(err, errn, "Not enough memory for the stream buffer.");
+            snprintf(err, errn, tr("Not enough memory for the stream buffer."));
             mutexUnlock(&mutex);
             return false;
         }
         set_locked(JobState::Receiving, "Receiving the .nup");
         Result rc = threadCreate(&thread, worker, this, NULL, 0x80000, 0x2c, -2);
         if (R_FAILED(rc) || R_FAILED(threadStart(&thread))) {
-            snprintf(err, errn, "The install worker could not be started (0x%x).", rc);
+            snprintf(err, errn, tr("The install worker could not be started (0x%x)."), rc);
             reset_locked();
             mutexUnlock(&mutex);
             return false;
@@ -521,14 +522,14 @@ struct MtpJob {
         mutexLock(&mutex);
         char text[900];
         if (state == JobState::Idle) {
-            snprintf(text, sizeof(text), "Waiting for a game.\n");
+            snprintf(text, sizeof(text), tr("Waiting for a game.\n"));
         } else if (state == JobState::Failed) {
-            snprintf(text, sizeof(text), "%s\nNot installed: %s\n", stream.name, error);
+            snprintf(text, sizeof(text), tr("%s\nNot installed: %s\n"), stream.name, error);
         } else if (state == JobState::Done) {
-            snprintf(text, sizeof(text), "%s\nInstalled on HOME (%s).\n", stream.name,
+            snprintf(text, sizeof(text), tr("%s\nInstalled on HOME (%s).\n"), stream.name,
                      where == HOME_SD ? "SD card" : "system memory");
         } else {
-            snprintf(text, sizeof(text), "%s\n%s\nReceived %.2f of %.2f GB, %.1f MB/s\n%s%.0f%%\n", stream.name,
+            snprintf(text, sizeof(text), tr("%s\n%s\nReceived %.2f of %.2f GB, %.1f MB/s\n%s%.0f%%\n"), stream.name,
                      detail, (double)stream.write_pos / 1e9, (double)stream.size / 1e9, recv_bps / 1048576.0,
                      state == JobState::Receiving ? "" : "Installing: ", fraction < 0 ? 0.0 : fraction * 100.0);
         }
@@ -559,13 +560,13 @@ struct FileRecv {
     bool begin(const std::string &n, uint64_t sz, HomeWhere w, char *err, size_t errn) {
         mutexLock(&mutex);
         if (active) {
-            snprintf(err, errn, "Another file is still being received.");
+            snprintf(err, errn, tr("Another file is still being received."));
             mutexUnlock(&mutex);
             return false;
         }
         int64_t room = vfs_free_space(VFS_SD);
         if (room >= 0 && (uint64_t)room < sz + (64ull << 20)) {
-            snprintf(err, errn, "The SD card has %.1f GB free; %s needs %.1f GB.", (double)room / 1e9, n.c_str(),
+            snprintf(err, errn, tr("The SD card has %.1f GB free; %s needs %.1f GB."), (double)room / 1e9, n.c_str(),
                      (double)sz / 1e9);
             snprintf(last, sizeof(last), "%s\nNot received: the SD card doesn't have room for it.\n", n.c_str());
             mutexUnlock(&mutex);
@@ -577,7 +578,7 @@ struct FileRecv {
         snprintf(temp, sizeof(temp), "%s/%s", dir, n.c_str());
         if (vfs_stat(VFS_SD, temp, NULL, NULL) == 0) vfs_delete(VFS_SD, temp);
         if (vfs_create(VFS_SD, temp, (int64_t)sz) != 0 || !(file = vfs_open(VFS_SD, temp, true))) {
-            snprintf(err, errn, "%s couldn't be made on the SD card: %s", temp, vfs_last_error());
+            snprintf(err, errn, tr("%s couldn't be made on the SD card: %s"), temp, vfs_last_error());
             if (vfs_stat(VFS_SD, temp, NULL, NULL) == 0) vfs_delete(VFS_SD, temp);
             mutexUnlock(&mutex);
             return false;
@@ -695,7 +696,7 @@ struct FileRecv {
         mutexLock(&mutex);
         char text[600];
         if (active)
-            snprintf(text, sizeof(text), "%s\nCopying to the SD card: %.2f of %.2f GB, %.1f MB/s\n", name.c_str(),
+            snprintf(text, sizeof(text), tr("%s\nCopying to the SD card: %.2f of %.2f GB, %.1f MB/s\n"), name.c_str(),
                      (double)written / 1e9, (double)size / 1e9, bps / 1048576.0);
         else
             snprintf(text, sizeof(text), "%s", last);
@@ -724,7 +725,7 @@ static std::string all_status() {
     size_t q = queued_count();
     if (q) {
         char line[96];
-        snprintf(line, sizeof(line), "%zu file%s waiting to go on HOME.\n", q, q == 1 ? "" : "s");
+        snprintf(line, sizeof(line), tr("%zu file%s waiting to go on HOME.\n"), q, i18n_zh() ? "" : (q == 1 ? "" : "s"));
         text += line;
     }
     return text;
@@ -833,7 +834,7 @@ public:
             return ams::fs::ResultNotImplemented::Value;
         char err[300];
         bool stream = streams(p, where_);
-        if (stream && g_recv.busy()) snprintf(err, sizeof(err), "Another file is still being received.");
+        if (stream && g_recv.busy()) snprintf(err, sizeof(err), tr("Another file is still being received."));
         bool ok = stream ? !g_recv.busy() && g_job.begin(p.c_str(), (uint64_t)size, where_, err, sizeof(err))
                          : !g_job.busy_now(err, sizeof(err)) && g_recv.begin(p, (uint64_t)size, where_, err, sizeof(err));
         if (!ok) {
@@ -992,7 +993,7 @@ bool mtp_install_start(char *err, size_t errn) {
     if (g_running) return true;
     Result settings = settings_ready();
     if (R_FAILED(settings)) {
-        snprintf(err, errn, "USB could not be started: the console's settings could not be read (0x%x).", settings);
+        snprintf(err, errn, tr("USB could not be started: the console's settings could not be read (0x%x)."), settings);
         return false;
     }
     static bool inited = false;
@@ -1017,8 +1018,8 @@ bool mtp_install_start(char *err, size_t errn) {
     haze::log_file_init();
     if (!haze::Initialize([](const haze::CallbackData *data) {
             (void)data;
-        }, entries, 0x057e, 0x201d, "SeedSwap MTP Install", true)) {
-        snprintf(err, errn, "USB could not be started. If another app is using MTP, close it first.");
+        }, entries, 0x057e, 0x201d, tr("SeedSwap MTP Install"), true)) {
+        snprintf(err, errn, tr("USB could not be started. If another app is using MTP, close it first."));
         g_job.enabled = false;
         return false;
     }
