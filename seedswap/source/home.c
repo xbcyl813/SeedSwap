@@ -123,6 +123,8 @@ typedef struct {
     unsigned stand_slots;
     const uint8_t *icon;
     size_t icon_n;
+    uint8_t *dump_icon;
+    size_t dump_icon_n;
     bool icon_used, icon_kept;
     HomeTarget t;
     uint8_t (*console)[24];
@@ -197,6 +199,7 @@ static void job_close(Job *j) {
     free(j->donor.npdm);
     free(j->fitted_npdm);
     free(j->stand_game);
+    free(j->dump_icon);
     for (int i = 0; i < j->meta_count; i++) free(j->metas[i].cnmt);
     free(j->items);
     free(j->programs);
@@ -376,6 +379,9 @@ static bool job_open(const char *base_path, const char *update_path, const char 
         snprintf(in->display_version, sizeof(in->display_version), "%s", ctl.display_version);
         j->device_size = (int64_t)ctl.save_device;
         j->device_journal = (int64_t)ctl.save_device_journal;
+        j->dump_icon = ctl.icon;
+        j->dump_icon_n = ctl.icon_size;
+        ctl.icon = NULL;
         pkg_control_free(&ctl);
     }
     if (!in->name[0]) nsp_name_from_file(base_path, in->name, sizeof(in->name));
@@ -3131,6 +3137,13 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
         }
     }
     hosts_mark_stale(app);
+    /* SeedSwap's HOME list uses Library icons, which NSP/XCI HOME installs
+       never create. Cache the dump's control icon (or the chosen one) so
+       this game shows an icon in SeedSwap's HOME list too. */
+    const uint8_t *cache_icon = icon && icon_n ? icon : j->dump_icon;
+    size_t cache_icon_n = icon && icon_n ? icon_n : j->dump_icon_n;
+    if (cache_icon && !home_icon_cache_set(app, cache_icon, cache_icon_n))
+        app_log("HOME: %016llx: HOME icon cache not written", (unsigned long long)app);
     app_log("HOME: installed %016llx", (unsigned long long)app);
     ok = true;
 close:
