@@ -3,8 +3,8 @@ English | [简体中文](README.md)
 # SeedSwap
 
 > [!IMPORTANT]
-> **Unofficial patched build · `v1.13.0-patched-3`**
-> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-3) (SHA256 `83e4ff72a6911a06721480043e9aa6126d62c456c97ad13c67bc015f5e806e16`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
+> **Unofficial patched build · `v1.13.0-patched-4`**
+> The `my-patched` branch of this fork is based on upstream [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0** (`de918a3`) plus four fixes not yet merged upstream and a **runtime Chinese/English UI**. **This is not an official release.** Use `seedswap.nro` from [this patched release](../../releases/tag/v1.13.0-patched-4) (SHA256 `d10613e4e08068c14468ef1770d5cad8fc597741621b63195c39ca600d065259`); for official builds, refer to the [upstream repository](https://github.com/Hinoaaaaaf212/SeedSwap) and [upstream releases](https://github.com/Hinoaaaaaf212/SeedSwap/releases), and switch to the official build once these PRs are merged. Branch conventions are documented in [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md).
 
 ## What this patched build changes (vs. upstream v1.13.0)
 
@@ -25,9 +25,15 @@ English | [简体中文](README.md)
 - MTP storage/device descriptions are converted via `UTF8toUTF16()` in `vendor/libhaze` before being sent as UTF-16LE, so Chinese drive names no longer show as mojibake in Windows.
 - To regenerate: `python assets/build_i18n.py && python assets/build_fonts.py`, then build as below.
 
-**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-3` is an experimental prerelease adding the bilingual UI, completing install-progress strings, fixing dictionary sorting and MTP UTF-16LE drive-name encoding.
+### New in this build: kaiHEN 1.0.0 compatibility and HOME/MTP stability (`local:` private changes)
 
-**Usage**: download `seedswap.nro` from [v1.13.0-patched-3](../../releases/tag/v1.13.0-patched-3) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
+- **kaiHEN 1.0.0 compatibility** (backport of unmerged upstream PR #106): HEN protocol version rises to 15 and command 28 is reused by `AddGameModules` instead of returning `HEN_UNKNOWN_COMMAND`. `plat_layeredfs()` now queries `HEN_GET_STATUS` first and skips the command 28 probe for protocol >= 15, taking the `seedswap-sig.nso` plugin path and fixing the "version unsupported" error when adding games to HOME on kaiHEN 1.0.0 (upstream issue #103).
+- **HOME tab icon cache fixes**: NSP/XCI and SD-card `.nup` direct HOME installs now write `<SS_ROOT>/home/<app_id>/icon.jpg`, and the reader falls back to this cache when a Library entry with the same ID has no icon — fixing initials tiles for Switch 1 games installed to HOME from NSP/XCI.
+- **Windows MTP false-error fix**: briefly retains attributes for a just-received file that has already been consumed by installation, so Windows' post-transfer `GetObjectInfo` no longer returns `ResultPathNotFound` and reports a false "transfer failed"; `app_log` diagnostics stay strictly in English.
+
+**Build & verification**: compiled with the CI `ounce-devkit` toolchain (`-Wall -Wextra -Werror`), `sha256sum -c SHA256SUMS.txt` gate passed; `v1.13.0-patched-1` was hardware-verified on Silksong, Stardew Valley, Grand Bazaar, Culdcept BEGINS, DAVE THE DIVER, Super Mario Bros. Wonder, Donkey Kong Bananza, DD2 and others; `v1.13.0-patched-3` added the bilingual UI, completed install-progress strings, fixed dictionary sorting and MTP UTF-16LE drive-name encoding; `v1.13.0-patched-4` is an experimental prerelease adding kaiHEN 1.0.0 compatibility, HOME tab icon cache fixes and the Windows MTP false-error fix.
+
+**Usage**: download `seedswap.nro` from [v1.13.0-patched-4](../../releases/tag/v1.13.0-patched-4) and copy it to `SD:/switch/seedswap.nro`; everything else follows the upstream instructions below and [INSTALL.md](INSTALL.md).
 
 **Branches**: `main` is byte-for-byte identical to upstream `main` (fast-forward only, no local commits) and is used to submit clean PRs; all four fixes above were submitted as individual upstream PRs, and `my-patched` will converge automatically via rebase once they are merged. The bilingual UI is a private-only change kept at the tip of `my-patched` with `local:` commits and is not submitted upstream.
 
