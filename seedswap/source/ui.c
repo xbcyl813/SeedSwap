@@ -1061,7 +1061,9 @@ static void home_icons_load(void) {
     if (!U.home_icons) return;
     U.home_icons_cap = U.home_count;
     for (int i = 0; i < U.home_count; i++) {
-        if (game_by_title(U.home_installs[i].app_id) >= 0) continue;
+        int gi = game_by_title(U.home_installs[i].app_id);
+        /* A Library entry without icon.jpg must not hide the HOME icon cache. */
+        if (gi >= 0 && U.lib.games[gi].icon_small.px) continue;
         char path[SS_PATH_MAX + 80];
         home_icon_cache_path(U.home_installs[i].app_id, path, sizeof(path));
         void *blob = NULL;
@@ -3450,7 +3452,8 @@ static void draw_home(void) {
         }
         const HomeInstall *h = &U.home_installs[i];
         int gi = game_by_title(h->app_id);
-        if (gi >= 0) game_icon(&U.lib.games[gi], (Rect){r.x + 14, r.y + 12, 64, 64}, false);
+        if (gi >= 0 && U.lib.games[gi].icon_small.px)
+            game_icon(&U.lib.games[gi], (Rect){r.x + 14, r.y + 12, 64, 64}, false);
         else if (U.home_icons && i < U.home_icons_cap && U.home_icons[i].px)
             gfx_image(&U.home_icons[i], (Rect){r.x + 14, r.y + 12, 64, 64}, 10, 255);
         else {

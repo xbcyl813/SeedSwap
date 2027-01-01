@@ -3142,8 +3142,15 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
        this game shows an icon in SeedSwap's HOME list too. */
     const uint8_t *cache_icon = icon && icon_n ? icon : j->dump_icon;
     size_t cache_icon_n = icon && icon_n ? icon_n : j->dump_icon_n;
-    if (cache_icon && !home_icon_cache_set(app, cache_icon, cache_icon_n))
-        app_log("HOME: %016llx: HOME icon cache not written", (unsigned long long)app);
+    if (cache_icon) {
+        char cache_path[SS_PATH_MAX + 80];
+        home_icon_cache_path(app, cache_path, sizeof(cache_path));
+        if (home_icon_cache_set(app, cache_icon, cache_icon_n))
+            app_log("HOME: %016llx: HOME icon cache written (%zu bytes) to %s",
+                    (unsigned long long)app, cache_icon_n, cache_path);
+        else app_log("HOME: %016llx: HOME icon cache not written (%s)",
+                     (unsigned long long)app, cache_path);
+    } else app_log("HOME: %016llx: no icon available for HOME icon cache", (unsigned long long)app);
     app_log("HOME: installed %016llx", (unsigned long long)app);
     ok = true;
 close:
