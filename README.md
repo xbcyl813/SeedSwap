@@ -4,7 +4,7 @@
 
 > [!IMPORTANT]
 > **非官方自用修改版 · `v1.13.0-patched-4`**
-> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复与**运行时中英双语界面**，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-4) 的 `seedswap.nro`（SHA256 `d10613e4e08068c14468ef1770d5cad8fc597741621b63195c39ca600d065259`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
+> 本 fork 的 `my-patched` 分支基于上游 [Hinoaaaaaf212/SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) **v1.13.0**（`de918a3`），整合了 4 项尚未合并到上游的修复与**运行时中英双语界面**，**不是官方发布**。请使用 [本修改版 Release](../../releases/tag/v1.13.0-patched-4) 的 `seedswap.nro`（SHA256 `3ce73be63365e757867d9dfcba0aaef943df80cf02c041935ee017f48efa2c1f`）；官方版本请以 [上游仓库](https://github.com/Hinoaaaaaf212/SeedSwap) 与 [官方 Release](https://github.com/Hinoaaaaaf212/SeedSwap/releases) 为准，相关 PR 合并后建议改用官方版。分支维护约定见 [LOCAL-MAINTENANCE.md](LOCAL-MAINTENANCE.md)。
 
 ## 本修改版完善的内容（相对上游 v1.13.0）
 
@@ -30,8 +30,9 @@
 - **kaiHEN 1.0.0 兼容**（移植上游未合并 PR #106）：HEN 协议版本升至 15，命令 28 被 `AddGameModules` 复用、不再返回 `HEN_UNKNOWN_COMMAND`；`plat_layeredfs()` 先查询 `HEN_GET_STATUS`，协议 ≥15 时跳过命令 28 探测，正确走 `seedswap-sig.nso` 插件路径，解决升级 kaiHEN 1.0.0 后 USB 添加 HOME 提示版本不支持（上游 issue #103）。
 - **HOME 页图标缓存补漏**：NSP/XCI 与 SD 卡 `.nup` 直装 HOME 时写入 `<SS_ROOT>/home/<app_id>/icon.jpg`；读取端在 Library 同 ID 条目无图标时回退到该缓存，修复 Switch 1 游戏（NSP/XCI）装到 HOME 后 SeedSwap HOME 列表只显示首字母色块。
 - **Windows MTP 传输误报消除**：对刚成功接收但已被安装消费的临时文件短暂保留属性缓存，避免 Windows 复制完成后的 `GetObjectInfo` 返回 `ResultPathNotFound` 而误弹「传输失败」；`app_log` 严格保持英文。
+- **USB 页收文件提示清理**：队列项交付给界面安装、以及 USB 启停时清空「已收到。其他文件传输完成后将添加到 HOME。」的收文件状态，避免游戏装完后切页再回来仍残留该提示（原为上游既有行为）。
 
-**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；`v1.13.0-patched-1` 的真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行；`v1.13.0-patched-3` 新增双语界面并补全安装流程提示、修正字典排序与 MTP 中文盘符名编码；`v1.13.0-patched-4` 为实验性 prerelease，新增 kaiHEN 1.0.0 兼容、HOME 页图标缓存补漏与 Windows MTP 误报消除。
+**构建与校验**：使用 CI 同款 `ounce-devkit` 工具链（`-Wall -Wextra -Werror`）编译，通过 `sha256sum -c SHA256SUMS.txt` 门禁；`v1.13.0-patched-1` 的真机已验证 Silksong、Stardew Valley、Grand Bazaar、Culdcept BEGINS、DAVE THE DIVER、Super Mario Bros. Wonder、Donkey Kong Bananza、DD2 等安装与运行；`v1.13.0-patched-3` 新增双语界面并补全安装流程提示、修正字典排序与 MTP 中文盘符名编码；`v1.13.0-patched-4` 为实验性 prerelease，新增 kaiHEN 1.0.0 兼容、HOME 页图标缓存补漏、Windows MTP 误报消除与 USB 页收文件提示清理。
 
 **使用方式**：从 [v1.13.0-patched-4 Release](../../releases/tag/v1.13.0-patched-4) 下载 `seedswap.nro`，复制到 `SD:/switch/seedswap.nro`，其余操作与下方上游说明及 [INSTALL.md](INSTALL.md)（英文）完全一致。
 

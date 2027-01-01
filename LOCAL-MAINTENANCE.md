@@ -9,7 +9,7 @@
 
 > **fork 默认分支为 `my-patched`**（2026-12-28 设定）：便于仓库首页直接显示修改版 README 与 Release；`main` 仍与上游逐字节一致、只做 fast-forward，是提交干净 PR 的基线，不受默认分支切换影响。
 
-当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）+ PR #96（HOME 页图标缓存）+ 末端 `local:` 私有改动（运行时按主机语言自动切换中英界面、补全安装流程提示、MTP 中文盘符名 UTF-16LE 转换、移植 PR #106 兼容 kaiHEN 1.0.0、HOME 页图标缓存补漏与 Windows MTP 误报消除，不提交上游）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `d10613e4e08068c14468ef1770d5cad8fc597741621b63195c39ca600d065259`（Release `v1.13.0-patched-4`，非官方自用修改版 / 实验性 prerelease）；上一版 `v1.13.0-patched-3`（`83e4ff72...`）含双语界面与安装流程提示补漏。
+当前 `my-patched` = `de918a3` + PR #87（ZBIC prebuild capacity）+ PR #90（ordered-sink monotonic）+ PR #95（ProfanityFilter 状态自洽）+ PR #96（HOME 页图标缓存）+ 末端 `local:` 私有改动（运行时按主机语言自动切换中英界面、补全安装流程提示、MTP 中文盘符名 UTF-16LE 转换、移植 PR #106 兼容 kaiHEN 1.0.0、HOME 页图标缓存补漏、Windows MTP 误报消除与 USB 页收文件提示清理，不提交上游）。校验和 `SHA256SUMS.txt` 对应 CI 同款 `ounce-devkit` 构建产物 `3ce73be63365e757867d9dfcba0aaef943df80cf02c041935ee017f48efa2c1f`（Release `v1.13.0-patched-4`，非官方自用修改版 / 实验性 prerelease）；上一版 `v1.13.0-patched-3`（`83e4ff72...`）含双语界面与安装流程提示补漏。
 
 > **私有改动的上游同步注意**：双语改造触碰 `ui.c`、`model.c`、`home.c`、`gfx.c`、`font_data.c` 等核心文件，上游改动合并后 rebase 冲突概率高。它是纯自用功能，不建议提交上游；冲突时优先保 `main`（上游）的代码逻辑，再把 `tr()` 与字典条目按新字符串重新对齐，并用 `assets/build_i18n.py` / `assets/build_fonts.py` 重建。
 
