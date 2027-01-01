@@ -31,6 +31,10 @@
 #define CONTROL_MAX (64u << 20)
 #define META_MAX (256u << 10)
 
+static const char *home_where_log_name(HomeWhere where) {
+    return where == HOME_NAND ? "in system memory" : "on the SD card";
+}
+
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint64_t rd64(const uint8_t *p) { return (uint64_t)rd32(p) | (uint64_t)rd32(p + 4) << 32; }
@@ -686,8 +690,8 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
         write_text(VFS_SD, path, orig);
         goto done;
     }
-    app_log("HOME: moving %016llx from %s to %s", (unsigned long long)app, home_where_name(in.where),
-            home_where_name(to));
+    app_log("HOME: moving %016llx from %s to %s", (unsigned long long)app, home_where_log_name(in.where),
+            home_where_log_name(to));
     r = home_move_install(in.where, to, app, (const uint8_t (*)[16])keys, nk,
                           (const uint8_t (*)[16])contents, nc, cb, &stopped);
     if (r || stopped) {
@@ -706,7 +710,7 @@ bool home_move(uint64_t app, HomeWhere to, ProgressFn cb, HomeInstall *out, char
                     (unsigned long long)app, home_last_error());
         home_control_invalidate(app);
     }
-    app_log("HOME: moved %016llx to %s", (unsigned long long)app, home_where_name(to));
+    app_log("HOME: moved %016llx to %s", (unsigned long long)app, home_where_log_name(to));
     moved = true;
 done:
     home_close();
@@ -1088,7 +1092,7 @@ static bool open_where(HomeWhere where, char *err, size_t errn) {
 bool home_where_ready(HomeWhere where, int64_t *free_bytes, char *err, size_t errn) {
     *free_bytes = -1;
     if (home_open(where)) {
-        app_log("HOME: no installs %s (%s)", home_where_name(where), home_last_error());
+        app_log("HOME: no installs %s (%s)", home_where_log_name(where), home_last_error());
         if (where == HOME_SD) snprintf(err, errn, tr("Games can't be installed on this SD card. On Switch 2 only a microSD "
                                        "Express card can hold them."));
         else snprintf(err, errn, tr("System memory can't be opened for installing (%s)."), home_last_error());
@@ -3047,7 +3051,7 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
             goto close;
         }
         hosts_forget_asked(app);
-        if (at != where) app_log("HOME: the earlier install %s removed", home_where_name(at));
+        if (at != where) app_log("HOME: the earlier install %s removed", home_where_log_name(at));
     }
     if (!write_ini(j, false)) {
         snprintf(err, errn, tr("%s cannot be written (%s)."), path, vfs_last_error());
@@ -3060,7 +3064,7 @@ bool home_install(const char *base_path, const char *update_path, const char *ke
         dlc_beside_clear(dir, app);
     }
     app_log("HOME: installing %016llx v%u %s: %d files, %lld bytes, %d with a title key", (unsigned long long)app,
-            j->info.version, home_where_name(where), j->info.contents, (long long)j->info.bytes, j->info.converted);
+            j->info.version, home_where_log_name(where), j->info.contents, (long long)j->info.bytes, j->info.converted);
     int64_t done = 0;
     for (int i = 0; i < j->item_count; i++)
         if (!install_item(j, i, cb, &done, &stopped, err, errn)) goto close;
@@ -3856,7 +3860,7 @@ int home_dlc_add(uint64_t app, const char *const *paths, int npaths, const char 
     }
     wrote = true;
     app_log("HOME: %016llx: adding %d DLC %s, %d files, %lld bytes", (unsigned long long)app, p.nkeys,
-            home_where_name(in.where), p.nids, (long long)p.bytes);
+            home_where_log_name(in.where), p.nids, (long long)p.bytes);
     if (!dlc_pass(app, in.version, paths, npaths, keys, skip, ns, true, &p, info, cb, &done, &stopped, err, errn))
         goto close;
     if (cb && !cb(1.0f, tr("Adding the DLC to HOME"))) {
