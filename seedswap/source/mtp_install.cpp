@@ -1047,6 +1047,7 @@ bool mtp_install_start(char *err, size_t errn) {
         mutexInit(&g_queue_mutex);
         inited = true;
     }
+    g_recv.clear_last();
     g_job.enabled = true;
     char in_dir[SS_PATH_MAX + 16];
     snprintf(in_dir, sizeof(in_dir), "%s/usb-in", SS_ROOT);
@@ -1077,6 +1078,7 @@ void mtp_install_stop(void) {
     g_job.cancel();
     haze::Exit();
     g_recv.cancel();
+    g_recv.clear_last();
     haze::log_file_exit();
     g_running = false;
     g_job.reset_locked();
@@ -1110,6 +1112,11 @@ int mtp_install_take(UsbItem *out, int max) {
         mutexUnlock(&g_queue_mutex);
         n = 0;
     }
+    // The "Received. It goes on HOME once nothing else is being sent." notice
+    // belongs to the transfer stage only; once the UI takes the queued items,
+    // clear it so the USB page doesn't keep showing a stale message after the
+    // game has been installed (even after switching tabs).
+    if (n) g_recv.clear_last();
     return n;
 }
 
