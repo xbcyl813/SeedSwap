@@ -33,7 +33,7 @@
 
 在 Switch 2 上玩 Switch 1 和 Switch 2 游戏。SeedSwap 可以让它们替代 Seedsow Lullaby 或你已安装的其他游戏运行，也可以把它们连同各自的图标放到 HOME 菜单上。
 
-需要固件 23.0.1 与 kaiHEN 20261201.1。
+需要固件 23.0.1 与 kaiHEN 1.0.0 或更新版本。
 
 > [!WARNING]
 > **SeedSwap 可能导致主机变砖。** 虽然罕见，但确实可能发生。它运行在 kaiHEN 下，拥有系统完全访问权限，并会修改 SD 卡上的存档与文件。使用风险自负。
@@ -53,7 +53,7 @@
 
 你只需要 [最新 Release](../../releases/latest) 中的 **`seedswap.nro`**。
 
-1. 按你已有的方式启动 kaiHEN 20261201.1：rushinz 的
+1. 按你已有的方式启动 kaiHEN 1.0.0 或更新版本：rushinz 的
    [seedsow-semi-untethered](https://gitlab.com/rushinz/seedsow-semi-untethered)（Seedsow Lullaby）、
    kurumuz 的 [ns2jb](https://gitlab.com/kurumuz/ns2jb)（SmileBASIC 4），或基于 CivSwitch 的工具。
 2. 把 `seedswap.nro` 复制到 `SD:/switch/seedswap.nro`。
