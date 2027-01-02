@@ -51,10 +51,11 @@ All you need is **`seedswap.nro`** from the [latest release](../../releases/late
 - Builds mods into a game (romfs, exefs and patch folders, as for Atmosphère).
 - Updates itself when you ask it to.
 
-## Changes in this fork
+## Changes in this fork (v2.1.0-patched-1)
 
-- **Runtime Chinese/English UI**: switches by console language at startup; all `zh-*` languages show Simplified Chinese, everything else shows English; `app_log` diagnostics stay strictly in English.
-- **MTP UTF-16LE descriptions**: fixes garbled Chinese drive/device names shown in Windows Explorer.
+- **Direct HOME streaming for bundled-DLC NUPs**: when a NUP's files are in HOME order, installing a game with DLC writes its data straight into HOME without an extra library copy, cutting SD card usage and install time; NUPs that don't meet the order still install safely the usual way. You can also rearrange a NUP's file order on a PC beforehand for streaming installation without falling back.
+- **Runtime Chinese/English UI**: switches by console language at startup; all `zh-*` languages show Simplified Chinese, everything else shows English; `app_log` diagnostics stay strictly in English. The new streaming install prompts and SD-card drive labels are translated as well.
+- **MTP UTF-16LE descriptions and Chinese drive labels**: fixes garbled Chinese drive/device names shown in Windows Explorer; the SD-card install drive reads "添加到 HOME（SD卡）" or "添加到 HOME（SD卡，较慢）".
 - **HOME icon cache fixes**: caches the icon for SD-card `.nup` HOME installs, and falls back to the HOME icon cache when a Library entry of the same ID has no icon.
 - **Windows MTP false-error fix**: briefly retains attributes for a just-received file that has already been consumed by installation, so Windows' post-transfer `GetObjectInfo` no longer reports a false "transfer failed".
 - **Stale USB status notice fix**: clears the "Received. It goes on HOME once nothing else is being sent." transfer notice once queued items are handed to the UI or USB starts/stops, so it no longer lingers after installation.
