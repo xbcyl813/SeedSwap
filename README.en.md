@@ -51,8 +51,9 @@ All you need is **`seedswap.nro`** from the [latest release](../../releases/late
 - Builds mods into a game (romfs, exefs and patch folders, as for Atmosphère).
 - Updates itself when you ask it to.
 
-## Changes in this fork (v2.1.0-patched-1)
+## Changes in this fork (v2.1.0-patched-2)
 
+- **`state.ini` truncation fix with many hosts**: with many hosts (e.g. 40), selecting a host is now saved instead of jumping back to the first one on reload, and games no longer crash from HOME because of a broken host mapping. Existing truncated entries and half-written IDs are repaired automatically.
 - **Direct HOME streaming for bundled-DLC NUPs**: when a NUP's files are in HOME order, installing a game with DLC writes its data straight into HOME without an extra library copy, cutting SD card usage and install time; NUPs that don't meet the order still install safely the usual way. You can also rearrange a NUP's file order on a PC beforehand for streaming installation without falling back.
 - **Runtime Chinese/English UI**: switches by console language at startup; all `zh-*` languages show Simplified Chinese, everything else shows English; `app_log` diagnostics stay strictly in English. The new streaming install prompts and SD-card drive labels are translated as well.
 - **MTP UTF-16LE descriptions and Chinese drive labels**: fixes garbled Chinese drive/device names shown in Windows Explorer; the SD-card install drive reads "添加到 HOME（SD卡）" or "添加到 HOME（SD卡，较慢）".
@@ -61,6 +62,10 @@ All you need is **`seedswap.nro`** from the [latest release](../../releases/late
 - **Stale USB status notice fix**: clears the "Received. It goes on HOME once nothing else is being sent." transfer notice once queued items are handed to the UI or USB starts/stops, so it no longer lingers after installation.
 
 Upstream PRs #95, #96, #105 and #106 are already in v2.1.0 and are no longer carried separately here.
+
+## Credits
+
+The `state.ini` truncation issue with many hosts was discovered by **c67856**, a member of tekqart, who also proposed the initial fix direction. Thanks for the report and analysis.
 
 ## Build it yourself
 
