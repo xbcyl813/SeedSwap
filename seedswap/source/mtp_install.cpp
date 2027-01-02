@@ -299,26 +299,45 @@ struct MtpJob {
         snprintf(no_prebuild_marker, sizeof(no_prebuild_marker), "%s/no-home-prebuild", SS_CONFIG);
         snprintf(keep_library_marker, sizeof(keep_library_marker), "%s/keep-nup-library", SS_CONFIG);
         bool prebuild_disabled = vfs_stat(VFS_SD, no_prebuild_marker, NULL, NULL) == 0;
-        if (!addon_count && !prebuild_disabled) {
-            char pb_err[240] = "";
-            uint64_t code_capacity = home_prebuild_code_room(plan.programs[0].code_image_size);
-            prebuild = home_prebuild_start(where, plan.programs[0].program_id, plan.programs[0].romfs_size,
-                                           code_capacity, pb_err, sizeof(pb_err));
-            if (!prebuild) app_log("MTP: parallel HOME write unavailable: %s", pb_err);
-        } else if (addon_count) {
-            app_log("MTP: parallel HOME write skipped: the NUP has bundled add-on content");
+        uint64_t direct_romfs_size = 0;
+        if (addon_count && !prebuild_disabled) {
+            char de[240] = "";
+            Nup *pn = nup_open(nup_stream_read, &stream, stream.size, de, sizeof(de));
+            bool sized = pn && convert_stream_dlc_romfs_size(pn, plan.programs[0].program_id, &direct_romfs_size, de,
+                                                             sizeof(de));
+            if (pn) nup_close(pn);
+            if (!sized) {
+                direct_romfs_size = 0;
+                app_log("MTP: direct HOME write with bundled add-ons unavailable: %s", de);
+            } else {
+                app_log("MTP: bundled add-ons passed the HOME order check (%.2f GB)",
+                        (double)direct_romfs_size / 1e9);
+            }
+        }
+        if (!addon_count || direct_romfs_size) {
+            if (prebuild_disabled) {
+                app_log("MTP: parallel HOME write disabled by %s", no_prebuild_marker);
+            } else {
+                char pb_err[240] = "";
+                uint64_t code_capacity = home_prebuild_code_room(plan.programs[0].code_image_size);
+                uint64_t romfs_size = direct_romfs_size ? direct_romfs_size : plan.programs[0].romfs_size;
+                prebuild = home_prebuild_start(where, plan.programs[0].program_id, romfs_size, code_capacity, pb_err,
+                                               sizeof(pb_err));
+                if (!prebuild) app_log("MTP: parallel HOME write unavailable: %s", pb_err);
+            }
         } else {
-            app_log("MTP: parallel HOME write disabled by %s", no_prebuild_marker);
+            app_log("MTP: parallel HOME write skipped: the NUP has bundled add-on content");
         }
         bool keep_library = vfs_stat(VFS_SD, keep_library_marker, NULL, NULL) == 0;
         char temp_gdir[SS_PATH_MAX + 32];
         snprintf(temp_gdir, sizeof(temp_gdir), "%s/%016llx", GAMES_DIR,
                  (unsigned long long)plan.programs[0].program_id);
         bool temp_gdir_exists = vfs_stat(VFS_SD, temp_gdir, NULL, NULL) == 0;
-        direct_home = prebuild && !addon_count && plan.programs[0].library < 0 && !temp_gdir_exists && !keep_library;
+        direct_home = prebuild && (!addon_count || direct_romfs_size) && plan.programs[0].library < 0 &&
+                      !temp_gdir_exists && !keep_library;
         if (direct_home) {
             app_log("MTP: direct HOME install: the RomFS library copy will not be written");
-        } else if (prebuild && !addon_count) {
+        } else if (prebuild) {
             app_log("MTP: direct HOME install not used (library=%d temp-dir=%d keep-library=%d)",
                     plan.programs[0].library, (int)temp_gdir_exists, (int)keep_library);
         }
@@ -419,7 +438,8 @@ struct MtpJob {
         style.icon_size = icon_n;
         if (prebuild) style.program_content_id = home_prebuild_content_id(prebuild);
         char stub[96];
-        bool stub_ok = nupkg_build_reader(nup_stream_read, &stream, stream.size, stream.name, &style, stub, sizeof(stub),
+        bool stub_ok = nupkg_build_reader(nup_stream_read, nup_stream_take_span, &stream, stream.size, stream.name,
+                                          &style, stub, sizeof(stub),
                                          progress_fn, why, sizeof(why));
         free(icon);
         if (!stub_ok) {

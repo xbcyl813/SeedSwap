@@ -156,8 +156,9 @@ bool stage_exefs(Nca *program, uint64_t program_id, StageExefs *out, char *err, 
 }
 
 void stage_exefs_free(StageExefs *x) {
-    for (int i = 0; i < x->count; i++) free(x->files[i].data);
-    free(x->game_npdm);
+    for (int i = 0; i < x->count; i++)
+        if (!x->files[i].borrowed) free(x->files[i].data);
+    if (!x->npdm_borrowed) free(x->game_npdm);
     memset(x, 0, sizeof(*x));
 }
 
@@ -410,7 +411,7 @@ int stage_exefs_strip_injected(StageExefs *x) {
     int out = 0;
     for (int i = 0; i < x->count; i++) {
         if (drop[i]) {
-            free(x->files[i].data);
+            if (!x->files[i].borrowed) free(x->files[i].data);
             continue;
         }
         int was = subsdk_index(x->files[i].name);

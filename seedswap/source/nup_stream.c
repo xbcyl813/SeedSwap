@@ -17,6 +17,9 @@ static void condvarWakeAll(CondVar *c) { pthread_cond_broadcast(c); }
 #endif
 
 static void wake(NupStream *s) { condvarWakeAll(&s->cv); }
+static void drop_locked(NupStream *s, uint64_t to);
+static bool wait_span_locked(NupStream *s, NupStreamSpan *sp);
+static uint64_t stream_rd64(const uint8_t *p);
 
 void nup_stream_init(NupStream *s, const char *name, uint64_t size) {
     memset(s, 0, sizeof(*s));
@@ -66,7 +69,7 @@ void nup_stream_finish(NupStream *s) {
 static void cache_overlap(NupStream *s, uint64_t write_at, const uint8_t *data, size_t n) {
     for (size_t i = 0; i < s->span_count; i++) {
         NupStreamSpan *sp = &s->spans[i];
-        if (sp->filled == sp->size || write_at >= sp->off + sp->size || write_at + n <= sp->off) continue;
+        if (!sp->data || sp->filled == sp->size || write_at >= sp->off + sp->size || write_at + n <= sp->off) continue;
         uint64_t begin = write_at > sp->off ? write_at : sp->off;
         uint64_t end = write_at + n < sp->off + sp->size ? write_at + n : sp->off + sp->size;
         size_t take = (size_t)(end - begin);
@@ -86,6 +89,11 @@ static bool prepare_span(NupStream *s, size_t index, uint64_t off, uint64_t size
         return false;
     }
     if (off + size <= s->read_pos) {
+        uint64_t toc_off = s->head_filled >= 0x10 ? stream_rd64(s->head + 8) : 0;
+        app_log("MTP stream: code/control span off=%llu size=%llu ended before the stream cache reached it "
+                "(read_pos=%llu, toc_off=%llu); the file table must be at 0x80 for MTP streaming.",
+                (unsigned long long)off, (unsigned long long)size,
+                (unsigned long long)s->read_pos, (unsigned long long)toc_off);
         fail_locked(s, "A code/control range was read before the stream cache was ready.");
         return false;
     }
@@ -139,10 +147,28 @@ bool nup_stream_prepare(NupStream *s, Nup *n, char *err, size_t errn) {
     return ok;
 }
 
+void *nup_stream_take_span(void *user, uint64_t off, uint64_t size) {
+    NupStream *s = user;
+    if (!s || !size) return NULL;
+    mutexLock(&s->mutex);
+    void *data = NULL;
+    for (size_t i = 0; i < s->span_count; i++) {
+        NupStreamSpan *sp = &s->spans[i];
+        if (!sp->data || off < sp->off || off + size > sp->off + sp->size) continue;
+        wait_span_locked(s, sp);
+        /* Borrow the cached span without taking ownership: the HOME package build
+         * reads the same code a second time after the conversion finishes. */
+        if (sp->filled == sp->size && !s->failed) data = sp->data + (off - sp->off);
+        break;
+    }
+    mutexUnlock(&s->mutex);
+    return data;
+}
+
 static NupStreamSpan *find_span(NupStream *s, uint64_t off, size_t n) {
     for (size_t i = 0; i < s->span_count; i++) {
         NupStreamSpan *sp = &s->spans[i];
-        if (off >= sp->off && off + n <= sp->off + sp->size) return sp;
+        if (sp->data && off >= sp->off && off + n <= sp->off + sp->size) return sp;
     }
     return NULL;
 }
@@ -152,6 +178,26 @@ static void drop_locked(NupStream *s, uint64_t to) {
     s->ring_head = (s->ring_head + (size_t)take) % NUP_STREAM_RING_SIZE;
     s->ring_used -= (size_t)take;
     s->read_pos = to;
+}
+
+/* Wait for a cached span to finish filling. Bytes that cache_overlap() already
+ * copied into the span no longer need to occupy the ring, so release them here;
+ * otherwise a code/control span larger than the ring deadlocks the stream. */
+static bool wait_span_locked(NupStream *s, NupStreamSpan *sp) {
+    while (sp->filled != sp->size && !s->failed) {
+        uint64_t cached = sp->off + sp->filled;
+        if (cached > s->read_pos && cached <= s->write_pos) {
+            drop_locked(s, cached);
+            wake(s);
+        }
+        if (s->ring_used == NUP_STREAM_RING_SIZE && sp->off + sp->filled >= s->write_pos) {
+            fail_locked(s, "The .nup keeps part of its code too far from the rest to install it while it arrives. "
+                           "Copy it to the SD card and convert it there.");
+            break;
+        }
+        condvarWait(&s->cv, &s->mutex);
+    }
+    return sp->filled == sp->size && !s->failed;
 }
 
 static uint64_t stream_rd64(const uint8_t *p) {
@@ -249,15 +295,7 @@ int nup_stream_read(void *user, uint64_t off, void *buf, size_t n) {
             app_log("MTP stream: waiting span off=%llu filled=%llu size=%llu read=%llu write=%llu",
                     (unsigned long long)sp->off, (unsigned long long)sp->filled, (unsigned long long)sp->size,
                     (unsigned long long)s->read_pos, (unsigned long long)s->write_pos);
-        while (sp->filled != sp->size && !s->failed) {
-            if (s->ring_used == NUP_STREAM_RING_SIZE && sp->off + sp->filled >= s->write_pos) {
-                fail_locked(s, "The .nup keeps part of its code too far from the rest to install it while it arrives. "
-                               "Copy it to the SD card and convert it there.");
-                break;
-            }
-            condvarWait(&s->cv, &s->mutex);
-        }
-        if (sp->filled == sp->size) {
+        if (wait_span_locked(s, sp)) {
             memcpy(buf, sp->data + (off - sp->off), n);
             mutexUnlock(&s->mutex);
             return 0;
