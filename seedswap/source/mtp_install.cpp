@@ -1074,8 +1074,8 @@ bool mtp_install_start(char *err, size_t errn) {
     g_sd_express = home_where_ready(HOME_SD, &sd_free, sd_err, sizeof(sd_err));
     if (!g_sd_express) app_log("MTP: Add Home (SD) copies to the card first: %s", sd_err);
     haze::FsEntries entries;
-    entries.emplace_back(std::make_shared<InstallProxy>(HOME_NAND, false));
     entries.emplace_back(std::make_shared<InstallProxy>(HOME_SD, !g_sd_express));
+    entries.emplace_back(std::make_shared<InstallProxy>(HOME_NAND, false));
     haze::log_file_init();
     if (!haze::Initialize([](const haze::CallbackData *data) {
             (void)data;
