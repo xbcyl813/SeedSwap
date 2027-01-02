@@ -610,7 +610,7 @@ static bool direct_romfs_plan(Nup *nup, const NupTitle *base, const StreamDlc *s
             for (int i = 0; i < sd->count; i++)
                 if (rp->file_offset[i] != sd->offset[i]) {
                     snprintf(err, errn,
-                             "Internal error: the bundled add-on stream offsets do not match the RomFS tables.");
+                             tr("Internal error: the bundled add-on stream offsets do not match the RomFS tables."));
                     ok = false;
                     break;
                 }
