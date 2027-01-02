@@ -637,8 +637,8 @@ static bool write_whole_file(const char *path, const void *data, size_t n) {
     return ok;
 }
 
-bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *nup_name, const NupHomeStyle *style,
-                        char *out_path, size_t outn, ProgressFn cb, char *err, size_t errn) {
+bool nupkg_build_reader(NupReadFn read, NupTakeSpanFn take_span, void *user, uint64_t size, const char *nup_name,
+                        const NupHomeStyle *style, char *out_path, size_t outn, ProgressFn cb, char *err, size_t errn) {
     StubNca nca[3];
     memset(nca, 0, sizeof(nca));
     StageExefs x;
@@ -655,6 +655,7 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
         snprintf(err, errn, "%s", e2);
         goto done;
     }
+    if (take_span) nup_set_take_span(n, take_span);
     if (!nup_base(n)) {
         snprintf(err, errn, tr("This .nup is DLC, not a game."));
         goto done;
@@ -662,7 +663,9 @@ bool nupkg_build_reader(NupReadFn read, void *user, uint64_t size, const char *n
     const NupTitle *newest = nup_newest(n);
     uint64_t id = newest->title_id & ~0x800ull;
     uint32_t version = newest->version;
-    if (!nup_exefs(n, newest, id, &x, err, errn)) goto done;
+    /* The HOME stub build re-reads code that the first pass already verified and
+     * patched in place inside a borrowed stream span. */
+    if (!nup_exefs(n, newest, id, &x, true, err, errn)) goto done;
     stage_exefs_strip_injected(&x);
     const uint64_t app_id = id & ~0xfffull;
     if (id != app_id) {
@@ -799,7 +802,7 @@ bool nupkg_build(const char *nup_path, const NupHomeStyle *style, char *out_path
         snprintf(err, errn, tr("The .nup cannot be opened (%s)."), vfs_last_error());
         return false;
     }
-    bool ok = nupkg_build_reader(vfs_cb, in, (uint64_t)vfs_size(in), nup_path, style, out_path, outn, cb, err, errn);
+    bool ok = nupkg_build_reader(vfs_cb, NULL, in, (uint64_t)vfs_size(in), nup_path, style, out_path, outn, cb, err, errn);
     vfs_close(in);
     return ok;
 }

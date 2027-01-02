@@ -17,6 +17,7 @@ typedef struct {
     char name[32];
     uint8_t *data;
     size_t size;
+    bool borrowed;
 } StageFile;
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
     int count;
     uint8_t *game_npdm;
     size_t game_npdm_size;
+    bool npdm_borrowed;
 } StageExefs;
 
 bool stage_exefs(Nca *program, uint64_t program_id, StageExefs *out, char *err, size_t errn);

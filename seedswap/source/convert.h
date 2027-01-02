@@ -64,3 +64,4 @@ bool convert_run_direct(Library *L, const ConvertPlan *plan, int program, const 
 bool convert_run_stream(Library *L, const ConvertPlan *plan, int program, bool allow_older, const char *keys_path,
                         NupStream *stream, NupWriteFn tee_write, void *tee_user, bool direct_home, ProgressFn cb,
                         ConvertResult *res, char *err, size_t errn);
+bool convert_stream_dlc_romfs_size(Nup *n, uint64_t program_id, uint64_t *size, char *err, size_t errn);

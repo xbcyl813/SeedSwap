@@ -8,7 +8,9 @@
 #include <strings.h>
 #include <zstd.h>
 
+#include "aoc.h"
 #include "crypto.h"
+#include "nup_stream.h"
 #include "pkg.h"
 #include "platform.h"
 #include "wb.h"
@@ -51,10 +53,11 @@ typedef struct {
 
 struct Nup {
     NupReadFn read;
+    NupTakeSpanFn take_span;
     void *user;
     uint64_t size;
     uint8_t *toc;
-    uint64_t toc_size;
+    uint64_t toc_off, toc_size;
     uint32_t ndirs;
     uint64_t nfiles, nchildren, names_size;
     const uint8_t *dirs, *files, *children, *names;
@@ -337,6 +340,7 @@ Nup *nup_open(NupReadFn read, void *user, uint64_t size, char *err, size_t errn)
     n->read = read;
     n->user = user;
     n->size = size;
+    n->toc_off = toc_off;
     n->toc_size = toc_size;
     uint8_t digest[32];
     const uint8_t *t = n->toc;
@@ -608,6 +612,8 @@ void nup_set_reader(Nup *n, NupReadFn read, void *user) {
     n->user = user;
     n->cache_len = 0;
 }
+
+void nup_set_take_span(Nup *n, NupTakeSpanFn take_span) { n->take_span = take_span; }
 
 static const uint8_t *record_field(const uint8_t *b, uint64_t size, uint16_t type, uint32_t *len) {
     for (uint64_t at = 0; at + 8 <= size;) {
@@ -888,19 +894,32 @@ static bool lz4b_unpack(const uint8_t *z, uint64_t stored, uint8_t *out, uint64_
     return true;
 }
 
-static int file_read(Nup *n, const uint8_t *e, uint8_t *out) {
-    uint64_t size = rd64(e + 8), stored = rd64(e + 24);
-    if (e[0x40] == CODEC_RAW) return n->read(n->user, rd64(e + 16), out, (size_t)size) ? GOT_READ : GOT_OK;
+static int file_read(Nup *n, const uint8_t *e, uint8_t **out, bool *borrowed) {
+    uint64_t size = rd64(e + 8), stored = rd64(e + 24), off = rd64(e + 16);
+    *borrowed = false;
+    /* A raw exefs file inside a cached stream span can borrow that buffer instead of
+     * duplicating a large code image in memory. */
+    if (e[0x40] == CODEC_RAW && size == stored && size && n->take_span) {
+        void *taken = n->take_span(n->user, off, size);
+        if (taken) {
+            *out = taken;
+            *borrowed = true;
+            return GOT_OK;
+        }
+    }
+    *out = malloc(size ? (size_t)size : 1);
+    if (!*out) return GOT_NOMEM;
+    if (e[0x40] == CODEC_RAW) return n->read(n->user, off, *out, (size_t)size) ? GOT_READ : GOT_OK;
     uint8_t *z = malloc((size_t)stored);
     if (!z || (e[0x40] == CODEC_ZSTD && !dctx_ready(n))) {
         free(z);
         return GOT_NOMEM;
     }
     int r = GOT_READ;
-    if (!n->read(n->user, rd64(e + 16), z, (size_t)stored)) {
-        if (e[0x40] == CODEC_LZ4B) r = lz4b_unpack(z, stored, out, size) ? GOT_OK : GOT_DAMAGED;
+    if (!n->read(n->user, off, z, (size_t)stored)) {
+        if (e[0x40] == CODEC_LZ4B) r = lz4b_unpack(z, stored, *out, size) ? GOT_OK : GOT_DAMAGED;
         else {
-            size_t got = ZSTD_decompressDCtx(n->dctx, out, (size_t)size, z, (size_t)stored);
+            size_t got = ZSTD_decompressDCtx(n->dctx, *out, (size_t)size, z, (size_t)stored);
             r = ZSTD_isError(got) ? (zstd_memory(got) ? GOT_NOMEM : GOT_DAMAGED) : got == size ? GOT_OK : GOT_DAMAGED;
         }
     }
@@ -930,7 +949,8 @@ bool nup_exefs_image_capacity(const Nup *n, const NupTitle *t, uint64_t *size, c
     return true;
 }
 
-bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, char *err, size_t errn) {
+bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out,
+               bool allow_borrowed_unchecked, char *err, size_t errn) {
     memset(out, 0, sizeof(*out));
     if (t->exefs == NUP_NONE) return fail(err, errn, "This part of the .nup has no code.");
     const uint8_t *d = dir_at(n, t->exefs);
@@ -953,10 +973,11 @@ bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, 
         }
         total += size;
         name_of(n, e, name, sizeof(name));
-        uint8_t *data = malloc(size ? (size_t)size : 1), digest[32];
-        int got = data ? file_read(n, e, data) : GOT_NOMEM;
+        uint8_t *data = NULL, digest[32];
+        bool borrowed = false;
+        int got = file_read(n, e, &data, &borrowed);
         if (got != GOT_OK) {
-            free(data);
+            if (!borrowed) free(data);
             snprintf(why, sizeof(why),
                      got == GOT_NOMEM   ? "Not enough memory to read the game's %s from the .nup."
                      : got == GOT_READ ? "The game's %s could not be read from the .nup."
@@ -965,17 +986,20 @@ bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, 
             ok = false;
             break;
         }
-        fsha256(data, (size_t)size, digest);
-        if (memcmp(digest, e + 0x20, 32)) {
-            free(data);
-            snprintf(why, sizeof(why), tr("The game's %s in the .nup fails its checksum: the dump is damaged."), name);
-            ok = false;
-            break;
+        if (!(borrowed && allow_borrowed_unchecked)) {
+            fsha256(data, (size_t)size, digest);
+            if (memcmp(digest, e + 0x20, 32)) {
+                if (!borrowed) free(data);
+                snprintf(why, sizeof(why), tr("The game's %s in the .nup fails its checksum: the dump is damaged."), name);
+                ok = false;
+                break;
+            }
         }
         if (!strcmp(name, "main.npdm")) {
-            free(out->game_npdm);
+            if (!out->npdm_borrowed) free(out->game_npdm);
             out->game_npdm = data;
             out->game_npdm_size = (size_t)size;
+            out->npdm_borrowed = borrowed;
             have[0] = true;
             continue;
         }
@@ -983,6 +1007,7 @@ bool nup_exefs(Nup *n, const NupTitle *t, uint64_t program_id, StageExefs *out, 
         snprintf(f->name, sizeof(f->name), "%s", name);
         f->data = data;
         f->size = (size_t)size;
+        f->borrowed = borrowed;
         have[1] |= !strcmp(name, "main");
         have[2] |= !strcmp(name, "rtld");
         have[3] |= stage_is_sdk(name);
@@ -1263,6 +1288,101 @@ bool nup_romfs_size(Nup *n, const NupTitle *t, uint64_t *size, char *err, size_t
 }
 
 typedef struct {
+    const uint8_t *tail;
+    uint64_t at, size;
+} TailReader;
+
+static int tail_read(void *user, uint64_t off, void *buf, size_t n) {
+    TailReader *r = user;
+    if (off < r->at || off - r->at + n > r->size) return -1;
+    memcpy(buf, r->tail + (off - r->at), n);
+    return 0;
+}
+
+/* Plan appended AOC files against the RomFS tables built from the NUP itself, without
+ * staging a library copy on the SD card first. */
+bool nup_romfs_plan(Nup *n, const NupTitle *t, const char *directory, const RomfsNewFile *files, int count,
+                    RomfsPlan *out, char *err, size_t errn) {
+    Build b;
+    if (!build_plan(n, t, &b, err, errn)) return false;
+    TailReader tr = {b.tail, DATA_START + b.data_size, b.tail_size};
+    bool ok = romfs_plan(tail_read, &tr, b.header, align_up(b.total, 16), directory, files, count, out, err, errn);
+    build_free(&b);
+    return ok;
+}
+
+#define DIRECT_ORDER_CHUNK (4u << 20)
+
+/* Check both preconditions for a single-pass direct HOME stream:
+ * 1) NupStream caches the file table only when it sits at 0x80 and fits in
+ *    NUP_STREAM_TOC_MAX.  A tail TOC forces read_pos past the code/control
+ *    ranges while opening the NUP, so nup_stream_prepare() fails with
+ *    "A code/control range was read before the stream cache was ready".
+ * 2) Simulate the exact read/write order of stream_combined_romfs_direct():
+ *    titles are written in HOME output order (base, then bundled add-ons), and
+ *    each title's write_image() walks its unique ROMFS extents in source offset
+ *    order.  NupStream can only move forward and home_prebuild_write() is
+ *    append-only, so both source read offsets and HOME target offsets must
+ *    advance monotonically in 4 MiB chunks.  This also rejects extents shared
+ *    across titles and interleaved title layouts, which would otherwise hit
+ *    "uncached backward read" mid-stream.  Forward gaps in HOME targets are
+ *    zero-filled by home_prebuild_write(). */
+bool nup_romfs_order_ok(Nup *n, const NupTitle *const *titles, int count, const uint64_t *offsets,
+                        uint64_t *backwards_out, uint64_t *max_forward_gap_out, uint64_t *max_backward_out,
+                        char *err, size_t errn) {
+    if (backwards_out) *backwards_out = 0;
+    if (max_forward_gap_out) *max_forward_gap_out = 0;
+    if (max_backward_out) *max_backward_out = 0;
+    if (n->toc_off != 0x80 || n->toc_size > NUP_STREAM_TOC_MAX - 0x80) {
+        snprintf(err, errn,
+                 tr("The .nup's file table is at offset %llu (%llu B); MTP streaming needs it at 0x80 "
+                    "(<= %u B). Copy the .nup to the SD card and convert it there, or use a .nup with "
+                    "its file table at 0x80."),
+                 (unsigned long long)n->toc_off, (unsigned long long)n->toc_size,
+                 (unsigned)(NUP_STREAM_TOC_MAX - 0x80));
+        return false;
+    }
+    uint64_t next_src = 0, next_dst = DATA_START, bw = 0, gap = 0, back = 0;
+    bool ok = false;
+    for (int i = 0; i < count; i++) {
+        Build b;
+        if (!build_plan(n, titles[i], &b, err, errn)) goto done;
+        for (uint32_t k = 0; k < b.nu; k++) {
+            uint32_t idx = b.order[k];
+            const uint8_t *e = file_at(n, b.file[idx]);
+            uint64_t src = rd64(e + 16), size = rd64(e + 8), stored = rd64(e + 24);
+            uint64_t rd_len = e[0x40] == CODEC_RAW ? size : stored;
+            uint64_t dst = offsets[i] + DATA_START + b.file_off[idx];
+            for (uint64_t p = 0; p < rd_len; p += DIRECT_ORDER_CHUNK) {
+                uint64_t s = src + p, ln = rd_len - p;
+                if (ln > DIRECT_ORDER_CHUNK) ln = DIRECT_ORDER_CHUNK;
+                if (s < next_src) {
+                    bw++;
+                    if (next_src - s > back) back = next_src - s;
+                }
+                if (s + ln > next_src) next_src = s + ln;
+            }
+            for (uint64_t p = 0; p < size; p += DIRECT_ORDER_CHUNK) {
+                uint64_t d = dst + p, ln = size - p;
+                if (ln > DIRECT_ORDER_CHUNK) ln = DIRECT_ORDER_CHUNK;
+                if (d < next_dst) {
+                    bw++;
+                    if (next_dst - d > back) back = next_dst - d;
+                } else if (d - next_dst > gap) gap = d - next_dst;
+                if (d + ln > next_dst) next_dst = d + ln;
+            }
+        }
+        build_free(&b);
+    }
+    if (backwards_out) *backwards_out = bw;
+    if (max_forward_gap_out) *max_forward_gap_out = gap;
+    if (max_backward_out) *max_backward_out = back;
+    ok = true;
+done:
+    return ok;
+}
+
+typedef struct {
     ProgressFn cb;
     NupCopyFn copy;
     void *puser;
@@ -1385,10 +1505,11 @@ static int put_lz4b(Nup *n, const uint8_t *e, WriterGroup *g, const uint64_t *ds
     return r;
 }
 
-static bool write_image(Nup *n, const Build *b, uint8_t *wbuf, uint8_t *rbuf, Writer *w, Progress *pr, char *err,
-                        size_t errn) {
+static bool write_image(Nup *n, const Build *b, uint8_t *wbuf, uint8_t *rbuf, Writer *w, Progress *pr,
+                        const uint8_t header_override[0x50], char *err, size_t errn) {
     uint64_t data_end = DATA_START + b->data_size;
     memcpy(wbuf, b->header, DATA_START);
+    if (header_override) memcpy(wbuf, header_override, 0x50);
     uint64_t wat = 0, wlen = DATA_START, copied = 0;
     const uint8_t *e = NULL;
     for (uint32_t k = 0; k < b->nu; k++) {
@@ -1478,7 +1599,7 @@ unpack_failed:
 }
 
 bool nup_romfs_write(Nup *n, const NupTitle *t, NupWriteFn write, void *wuser, uint64_t to, uint8_t sha_out[32],
-                     NupCopyFn progress, void *puser, char *err, size_t errn) {
+                     NupCopyFn progress, void *puser, const uint8_t header_override[0x50], char *err, size_t errn) {
     Build b;
     if (!build_plan(n, t, &b, err, errn)) return false;
     uint8_t *wbuf = malloc(CHUNK), *rbuf = malloc(CHUNK);
@@ -1486,7 +1607,8 @@ bool nup_romfs_write(Nup *n, const NupTitle *t, NupWriteFn write, void *wuser, u
     fsha256_init(&whole);
     Writer w = {write, wuser, to, 0, &whole};
     Progress pr = {.copy = progress, .puser = puser, .total = b.data_size};
-    bool ok = wbuf && rbuf ? write_image(n, &b, wbuf, rbuf, &w, &pr, err, errn) : fail(err, errn, tr("Not enough memory."));
+    bool ok = wbuf && rbuf ? write_image(n, &b, wbuf, rbuf, &w, &pr, header_override, err, errn)
+                           : fail(err, errn, tr("Not enough memory."));
     if (ok && w.next != b.total) ok = fail(err, errn, "Internal error: the RomFS image came out at the wrong size.");
     if (ok) fsha256_final(&whole, sha_out);
     free(wbuf);
@@ -1757,7 +1879,7 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
     RomfsFanout fanout = {wb, extra, extra_user, false};
     Writer w = {extra ? romfs_fanout_sink : wb_sink, extra ? (void *)&fanout : (void *)wb, 0, 0, &whole};
     uint64_t t0 = plat_ms();
-    if (!write_image(n, &b, wbuf, rbuf, &w, &pr, err, errn)) {
+    if (!write_image(n, &b, wbuf, rbuf, &w, &pr, NULL, err, errn)) {
         if (fanout.extra_failed) snprintf(err, errn, tr("Writing the parallel HOME copy failed."));
         else if (wb_failed(wb)) snprintf(err, errn, tr("Writing to the SD card failed (%s)."), wb_error(wb));
         goto done;

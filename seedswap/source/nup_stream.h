@@ -49,6 +49,9 @@ typedef struct NupStream {
 void nup_stream_init(NupStream *s, const char *name, uint64_t size);
 void nup_stream_destroy(NupStream *s);
 bool nup_stream_prepare(NupStream *s, Nup *n, char *err, size_t errn);
+/* Borrow a cached code/control span (or a subrange of one) without taking ownership:
+ * the stream keeps the buffer so later reads of the same code can hit the cache too. */
+void *nup_stream_take_span(void *user, uint64_t off, uint64_t size);
 int nup_stream_read(void *user, uint64_t off, void *buf, size_t n);
 int nup_stream_write(NupStream *s, uint64_t off, const void *buf, size_t n);
 void nup_stream_finish(NupStream *s);
