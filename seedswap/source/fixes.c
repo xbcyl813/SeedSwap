@@ -507,7 +507,7 @@ static bool smo_sdk(FixModule *mods, int count, NsoImage *main, NsoImage *sdk, S
     if (!mod_open(sdk, &sm) || !mod_open(main, &mm)) return not_placed(r, "the modules' symbols cannot be read");
     int nrel = 0;
     Reloc *rel = relocs(&mm, &nrel);
-    if (!rel) return not_placed(r, "not enough memory");
+    if (!rel) return not_placed(r, tr("not enough memory"));
     bool found = false;
     for (int i = 0; i < nrel && !found; i++) {
         if ((rel[i].kind != 257 && rel[i].kind != 1025) || !rel[i].symbol || rel[i].symbol >= mm.count ||
@@ -1754,7 +1754,7 @@ int fixes_apply(uint64_t program_id, const uint64_t *other_saves, int nother, bo
         uint8_t *saved = malloc((size_t)target->image_size);
         uint32_t saved_text = target->size[0];
         if (!saved) {
-            not_placed(r, "not enough memory");
+            not_placed(r, tr("not enough memory"));
             continue;
         }
         memcpy(saved, target->image, (size_t)target->image_size);

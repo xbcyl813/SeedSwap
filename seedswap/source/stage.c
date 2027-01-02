@@ -447,9 +447,9 @@ bool stage_npdm(const uint8_t *host, size_t host_size, const uint8_t *game, size
     if (!own && !host_npdm_valid(host, host_size) && !npdm_acid_signed(host, host_size) &&
         npdm_acid_key_bits(host, host_size) != 3072)
         return fail(err, errn, "The host's NPDM SeedSwap found is not signed by Nintendo.");
-    if (game_size < 0x20 || memcmp(game, "META", 4)) return fail(err, errn, "The game's main.npdm is damaged.");
+    if (game_size < 0x20 || memcmp(game, "META", 4)) return fail(err, errn, tr("The game's main.npdm is damaged."));
     uint8_t *n = malloc(host_size);
-    if (!n) return fail(err, errn, "Not enough memory.");
+    if (!n) return fail(err, errn, tr("Not enough memory."));
     memcpy(n, host, host_size);
     for (int i = 0; i < 4; i++)
         memcpy(n + META_FIELDS[i][0], game + META_FIELDS[i][0], META_FIELDS[i][1] - META_FIELDS[i][0]);
@@ -508,7 +508,7 @@ bool stage_image(const StageExefs *x, const uint8_t *npdm, size_t npdm_size, siz
         return false;
     }
     uint8_t *img = calloc(1, padded);
-    if (!img) return fail(err, errn, "Not enough memory.");
+    if (!img) return fail(err, errn, tr("Not enough memory."));
     pfs0_header(f, n, img, npdm_pad);
     size_t at = header;
     for (int i = 0; i < n; i++) {
@@ -1530,7 +1530,7 @@ static bool unpack(Romfs *r, const char *path, Progress *pr, RomfsResult *out) {
 
     f = vfs_open(VFS_SD, path, false);
     if (!f || vfs_size(f) != (int64_t)end) {
-        fail(r->err, r->errn, "The game data file on the SD card does not have the size it was written with.");
+        fail(r->err, r->errn, tr("The game data file on the SD card does not have the size it was written with."));
         goto done;
     }
     uint64_t bad = 0;
@@ -1732,7 +1732,7 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
 
     f = vfs_open(VFS_SD, staged, false);
     if (!f || vfs_size(f) != (int64_t)data_size) {
-        fail(err, errn, "The game data file on the SD card does not have the size it was written with.");
+        fail(err, errn, tr("The game data file on the SD card does not have the size it was written with."));
         goto done;
     }
     for (uint64_t m = 0; m < data_size; m += WB_SPOT_EVERY) mark(marks, m / block);

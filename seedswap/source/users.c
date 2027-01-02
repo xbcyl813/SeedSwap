@@ -234,7 +234,7 @@ const char *users_change_blocker(const Library *L, const UserRow *row) {
         return "This user has ns2jb's bootstrap in SmileBASIC 4, so it can't be the play user.";
     if (row->exploit) return "This user has the exploit save, so its save can't be used.";
     if (row->kept_out) return "This user is kept out. Press Y to allow it.";
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     for (int i = 0; L->play_user_set && i < L->count; i++) {
         const Game *g = &L->games[i];
         const Host *h = lib_game_host(L, g);

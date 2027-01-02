@@ -557,7 +557,7 @@ int vfs_rename(VfsRoot r, const char *from, const char *to) {
     if (r != VFS_SD) return pvfs_rename(r, from, to);
     int kind, n;
     int t = lookup(r, from, &kind, &n, NULL);
-    if (t < 0) { lerr("rename: %s missing", from); return -1; }
+    if (t < 0) { lerr(tr("rename: %s missing"), from); return -1; }
     const int to_kind = parts_kind(to);
     if (t == 1 || kind == K_PLAIN || (kind == K_DIR && to_kind == K_DIR)) {
         if (t == 0 && vfs_stat(r, to, NULL, NULL) == 0) { lerr("rename target exists: %s", to); return -1; }

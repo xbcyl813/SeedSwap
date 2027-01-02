@@ -1247,5 +1247,5 @@ void mtp_install_ui_busy(bool busy) { (void)busy; }
 bool mtp_install_slow_sd(void) { return getenv("SEEDSWAP_USB_SLOW") != NULL; }
 void mtp_install_status(char *out, size_t n) {
     const char *s = getenv("SEEDSWAP_USB_STATUS");
-    snprintf(out, n, "%s", s ? s : "Waiting for a game.\n");
+    snprintf(out, n, "%s", s ? s : tr("Waiting for a game.\n"));
 }

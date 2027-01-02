@@ -1267,7 +1267,7 @@ static int home_fail(const char *what, Result rc) {
 const char *home_last_error(void) { return g_home_err; }
 
 static NcmStorageId g_home_storage;
-static const char *home_place(void) { return g_home_storage == NcmStorageId_BuiltInUser ? "system memory" : "the SD card"; }
+static const char *home_place(void) { return g_home_storage == NcmStorageId_BuiltInUser ? tr("system memory") : tr("the SD card"); }
 
 int home_open(HomeWhere where) {
     NcmStorageId s = where == HOME_NAND ? NcmStorageId_BuiltInUser : NcmStorageId_SdCard;

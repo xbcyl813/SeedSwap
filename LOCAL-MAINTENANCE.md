@@ -15,7 +15,7 @@
 
 `main` = `upstream/main` = `fda7178`（SeedSwap 2.1.0）。`my-patched` 从 `fda7178` 干净重建，仅保留以下 5 类私有改动（commit message 以 `local:` 开头）：
 
-1. **运行时中英双语界面**：`i18n.c/h`、`i18n_zh.c`（1498 条字典，与源码 `tr()` 运行时键一一对应）、`font_data.c`、`assets/*`、`Makefile`、`gfx.c` CJK 断行、`main.c` `i18n_init()`，以及 36 个源文件 `#include "i18n.h"` 与 `tr()` 包裹。按上游 `f936f52` 的 `tr()` 键白名单自动重放 + 合并 2.1.0 相邻字面量拼接链 + 补译 2.1.0 新增文案（签名/Hosts/`.nsd`/USB 签名预检等），并用 `assets/build_i18n.py`、`assets/build_fonts.py` 重建字典与字库。
+1. **运行时中英双语界面**：`i18n.c/h`、`i18n_zh.c`（1503 条字典，与源码 `tr()` 运行时键一一对应）、`font_data.c`、`assets/*`、`Makefile`、`gfx.c` CJK 断行、`main.c` `i18n_init()`，以及 36 个源文件 `#include "i18n.h"` 与 `tr()` 包裹。按上游 `f936f52` 的 `tr()` 键白名单自动重放 + 合并 2.1.0 相邻字面量拼接链 + 补译 2.1.0 新增文案（签名/Hosts/`.nsd`/USB 签名预检等），并用 `assets/build_i18n.py`、`assets/build_fonts.py` 重建字典与字库。
 2. **MTP UTF-16LE 盘符**：`seedswap/source/vendor/libhaze/source/ptp_responder_ptp_operations.cpp`（`GetDeviceInfo` / `GetStorageInfo`）。
 3. **HOME 图标缓存补漏**：`home.c` 导出 `home_icon_cache_set()`、`nup_home.c` 为 `.nup` 直装补写缓存、`ui.c` 在 Library 同 ID 条目无图标时回退缓存。上游 2.1.0 的 `home_install()` 已自带 `icon_keep(app, false, j->dump_icon, ...)`，覆盖了 NSP/XCI 路径。
 4. **Windows MTP 误报消除 + `app_log` 英文**：`mtp_install.cpp` 的 `RecentRecv`、`home.c` 的 `home_where_log_name()`。
@@ -69,5 +69,6 @@ git branch --set-upstream-to=origin/my-patched my-patched
    sha256sum -c SHA256SUMS.txt
    ```
    2027-01-02 同步至 v2.1.0 的编译校验通过：`41ec4f6cf8e3d5bdb7def4ab92caa6cb2f1d195ef25391a02128babf4549eeeb`（`sha256sum -c` OK）。按用户选择「只编译同步，暂不发版」，未 push `my-patched`、未打 tag、未发布或替换 Release。
+   2027-01-02 补回 27 处旧版已翻译但重放时漏包的 `tr()` 回归（1503 条字典）后重编：`f80c208bfd97d0ca112c1129e6bc17bff2f9b19578d0e8e8a773206dd46ea6dd`（`sha256sum -c` OK）。仍未 push / 未发版。
 4. **含 DLC NUP 单调直写（OrderedSink 后续方案）**在独立 PR 分支实现：按输出顺序循环复用 `nup_romfs_write()`，流前用 `romfs_plan()` 算 `rp.new_size`/`rp.new_header`/`rp.tail`，不碰启动清理与 `main.c`。真机验证后再向 `Hinoaaaaaf212/SeedSwap` 提 PR，不混入 `my-patched`。
 5. 差异长期变大时不要继续堆补丁：优先把私有功能做成配置开关/旁路，避开 `nup_stream.c`、`home.c`、`home_prebuild.c` 等高冲突核心文件。

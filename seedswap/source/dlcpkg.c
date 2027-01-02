@@ -365,7 +365,7 @@ static bool read_meta(Ctx *c, DlcPackage *out, char data_name[40]) {
         if (!ok) return fail(c, "The content list in %s is not the usual one for add-on content (one data file).", e->name);
         return true;
     }
-    return fail(c, "The dump has no content list (Meta NCA); it is incomplete.", NULL);
+    return fail(c, tr("The dump has no content list (Meta NCA); it is incomplete."), NULL);
 }
 
 static bool read_data(Ctx *c, const Pfs0Entry *e, Ncz *z, const char *data_name, DlcPackage *out) {

@@ -138,10 +138,10 @@ static bool tree_end(Section *s, const char *name, char *err, size_t errn) {
 static bool tree_now(Section *s, const char *name, char *err, size_t errn) {
     uint8_t *buf = malloc(CHUNK);
     bool ok = buf && tree_begin(s);
-    if (!ok) say(err, errn, "Not enough memory.");
+    if (!ok) say(err, errn, tr("Not enough memory."));
     for (uint64_t at = 0; ok && at < s->image.size;) {
         size_t n = s->image.size - at < CHUNK ? (size_t)(s->image.size - at) : CHUNK;
-        ok = nsdRead(&s->image, at, buf, n) == NSD_OK || say(err, errn, "The dump could not be read.");
+        ok = nsdRead(&s->image, at, buf, n) == NSD_OK || say(err, errn, tr("The dump could not be read."));
         if (ok) tree_feed(s, buf, n);
         at += n;
     }
@@ -152,8 +152,8 @@ static bool tree_now(Section *s, const char *name, char *err, size_t errn) {
 static bool head_now(Section *s, const char *name, char *err, size_t errn) {
     uint8_t digest[32], *image = malloc((size_t)s->image.size);
     uint64_t section;
-    bool ok = image || say(err, errn, "Not enough memory.");
-    ok = ok && (nsdRead(&s->image, 0, image, (size_t)s->image.size) == NSD_OK || say(err, errn, "The dump could not be read."));
+    bool ok = image || say(err, errn, tr("Not enough memory."));
+    ok = ok && (nsdRead(&s->image, 0, image, (size_t)s->image.size) == NSD_OK || say(err, errn, tr("The dump could not be read.")));
     if (ok && s->has_sha) {
         fsha256(image, (size_t)s->image.size, digest);
         if (memcmp(digest, s->sha256, 32)) {
@@ -522,7 +522,7 @@ static bool record_add(NsdPkg *d, Pkg *p, const NsdRecord *base, const NsdRecord
             for (int k = 0; pass && k < count; k++)
                 if (pick[k].type == NsdContent_Program && pick[k].id_offset == x->id_offset) id = d->list[pick[k].content].id;
             if (!pass && !program_id_of(&e->ncd.sections[0].image, &id)) {
-                ok = say(err, errn, "The game's main.npdm can't be read.");
+                ok = say(err, errn, tr("The game's main.npdm can't be read."));
                 break;
             }
             Content *c = content_add(d, p, name, nca_type(x->type), id);

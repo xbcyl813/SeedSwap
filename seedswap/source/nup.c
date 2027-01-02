@@ -1551,7 +1551,7 @@ static bool write_image_multi(Nup *n, MultiOut *outs, Writer *writers, size_t no
                 return fail(err, errn, "The .nup's shared source entries have inconsistent hashes.");
             }
         uint64_t *dsts = malloc(nouts * sizeof(*dsts));
-        if (!dsts) { free(refs); return fail(err, errn, "Not enough memory for the combined RomFS output plan."); }
+        if (!dsts) { free(refs); return fail(err, errn, tr("Not enough memory for the combined RomFS output plan.")); }
         for (size_t i = 0; i < nouts; i++) dsts[i] = UINT64_MAX;
         for (size_t k = first; k < last; k++) {
             MultiOut *out = refs[k].out;
@@ -1776,7 +1776,7 @@ static bool nup_romfs_impl(Nup *n, const NupTitle *t, const char *path, NupWrite
 
     f = vfs_open(VFS_SD, path, false);
     if (!f || vfs_size(f) != (int64_t)b.total) {
-        fail(err, errn, "The game data file on the SD card does not have the size it was written with.");
+        fail(err, errn, tr("The game data file on the SD card does not have the size it was written with."));
         goto done;
     }
     uint64_t bad = 0;

@@ -409,8 +409,8 @@ static void status_style(const Game *g, const char **label, Color *c) {
     if (g->unknown) { *label = tr("Unrecognised"); *c = C_WARN; return; }
     const char *s = g->status;
     if (!strcmp(s, "plays")) { *label = "Plays"; *c = C_GOOD; }
-    else if (!strcmp(s, "partial")) { *label = "Partly works"; *c = C_WARN; }
-    else if (!strcmp(s, "crashes") || !strcmp(s, "broken")) { *label = "Does not work"; *c = C_BAD; }
+    else if (!strcmp(s, "partial")) { *label = tr("Partly works"); *c = C_WARN; }
+    else if (!strcmp(s, "crashes") || !strcmp(s, "broken")) { *label = tr("Does not work"); *c = C_BAD; }
     else { *label = tr("Not tested yet"); *c = C_INFO; }
 }
 
@@ -499,7 +499,7 @@ static void compat_text(const Game *g, char *out, size_t n, Color *c) {
         break;
     case COMPAT_ST_NO_PATCHER: snprintf(out, n, tr("Patcher not copied yet: press X")); *c = C_WARN; break;
     case COMPAT_ST_FAILED:
-        if (!strncmp(ci->note, "You stopped", 11)) { snprintf(out, n, "Stopped: press X to run again"); *c = C_WARN; }
+        if (!strncmp(ci->note, "You stopped", 11)) { snprintf(out, n, "%s", tr("Stopped: press X to run again")); *c = C_WARN; }
         else { snprintf(out, n, tr("Failed: %s"), ci->note); *c = C_BAD; }
         break;
     default: snprintf(out, n, tr("Not checked yet: press X")); *c = C_DIM; break;
@@ -595,7 +595,7 @@ static bool file_any_dlc_left(const char *path) {
 static void dlc_needs_text(const HomeDlcInfo *in, char *out, size_t n) {
     out[0] = 0;
     if (in->left_out)
-        snprintf(out, n, "%s DLC needs version %u or later of the game. Add the game to HOME again with its update first.",
+        snprintf(out, n, tr("%s DLC needs version %u or later of the game. Add the game to HOME again with its update first."),
                  in->left_out == 1 ? tr("One") : tr("Some"), in->needs);
 }
 
@@ -3254,7 +3254,7 @@ static int pkg_patch_for_app(const char *path, uint64_t app_id, uint32_t *versio
     } else {
         VfsFile *f = vfs_open(VFS_SD, path, false);
         if (!f) {
-            snprintf(computed_err, sizeof(computed_err), "%s cannot be opened (%s).", path, vfs_last_error());
+            snprintf(computed_err, sizeof(computed_err), tr("%s cannot be opened (%s)."), path, vfs_last_error());
             r = -1;
         } else {
             char e[300];
@@ -3625,7 +3625,7 @@ static void convert_confirm(int k) {
     U.dlg_color = older ? C_WARN : C_ACCENT;
     snprintf(U.dlg_title, sizeof(U.dlg_title), "%s %s?", p->library >= 0 ? tr("Update") : tr("Convert"), p->name);
     snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s, from %s%s (%s). This takes a few minutes for a big game.%s%s%s"), ver,
-             U.plan.base_file, U.plan.has_update && strcmp(U.plan.update_path, U.plan.base_path) ? " and its update" : "",
+             U.plan.base_file, U.plan.has_update && strcmp(U.plan.update_path, U.plan.base_path) ? tr(" and its update") : "",
              size, p->note[0] ? tr("\n\nNote: ") : "", p->note, lib);
 }
 

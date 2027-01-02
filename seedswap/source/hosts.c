@@ -605,7 +605,7 @@ bool hosts_signature_remove(const Signature *sig, char *err, size_t errn) {
         for (int k = 0; ok && k < 3; k++) {
             snprintf(p, sizeof(p), "%s/%s/%s", HOSTS_DIR, ents[i].name, FILES[k]);
             if (vfs_stat(VFS_SD, p, NULL, NULL) == 0 && vfs_delete(VFS_SD, p) != 0) {
-                snprintf(err, errn, "SD:%s couldn't be deleted: %s", p, vfs_last_error());
+                snprintf(err, errn, tr("SD:%s couldn't be deleted: %s"), p, vfs_last_error());
                 ok = false;
             }
         }
