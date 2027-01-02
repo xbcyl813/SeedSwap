@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "aoc.h"
+#include "i18n.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -367,7 +368,7 @@ static bool resolve_mount_scan(const NsoImage *main, const MountScan *ms, bool a
             if (in_paths == 1) picked = last;
         }
         if (picked < 0) {
-            snprintf(err, errn, "The game mounts its RomFS under two names (%s, %s).", ms->names[0], ms->names[1]);
+            snprintf(err, errn, tr("The game mounts its RomFS under two names (%s, %s)."), ms->names[0], ms->names[1]);
             return false;
         }
         snprintf(out, out_sz, "%s", ms->names[picked]);
@@ -380,20 +381,20 @@ static bool resolve_mount_scan(const NsoImage *main, const MountScan *ms, bool a
             if (found)
                 snprintf(name, sizeof(name), "%s", out);
             else if (paths != 1 && (paths || path_mount_name(main, true, name, sizeof(name)) != 1)) {
-                snprintf(err, errn, "The game's RomFS mount at main+0x%x does not form its name the expected way.",
+                snprintf(err, errn, tr("The game's RomFS mount at main+0x%x does not form its name the expected way."),
                          ms->first_unnamed);
                 return false;
             }
         }
         if (found && strcmp(name, out) && !(allow_secondary && !strcmp(out, "conorig"))) {
-            snprintf(err, errn, "The game mounts its RomFS under two names (%s, %s).", out, name);
+            snprintf(err, errn, tr("The game mounts its RomFS under two names (%s, %s)."), out, name);
             return false;
         }
         snprintf(out, out_sz, "%s", name);
         found += ms->unnamed;
     }
     if (!found) {
-        snprintf(err, errn, "The game never calls nn::fs::MountRom.");
+        snprintf(err, errn, tr("The game never calls nn::fs::MountRom."));
         return false;
     }
     return true;
@@ -402,22 +403,22 @@ static bool resolve_mount_scan(const NsoImage *main, const MountScan *ms, bool a
 bool aoc_locate(const NsoImage *sdk, const NsoImage *main, AocSites *out, char *err, size_t errn) {
     memset(out, 0, sizeof(*out));
     if (nso_is32(sdk) || nso_is32(main)) {
-        snprintf(err, errn, "Add-on content is only built into 64-bit games so far.");
+        snprintf(err, errn, tr("Add-on content is only built into 64-bit games so far."));
         return false;
     }
     Syms ss, ms;
     if (!syms_open(sdk, &ss) || !syms_open(main, &ms)) {
-        snprintf(err, errn, "The game's code has no symbol table SeedSwap can read.");
+        snprintf(err, errn, tr("The game's code has no symbol table SeedSwap can read."));
         return false;
     }
     if (!aoc_main_uses(main)) {
-        snprintf(err, errn, "This version of the game never asks for add-on content, so it would have no effect.");
+        snprintf(err, errn, tr("This version of the game never asks for add-on content, so it would have no effect."));
         return false;
     }
     for (int k = 0; k < AOC_TARGETS; k++) {
         long i = sym_find(&ss, REPLACED[k], true);
         if (i < 0 || !sym_size(&ss, (uint32_t)i) || sym_value(&ss, (uint32_t)i) + sym_size(&ss, (uint32_t)i) > sdk->size[0]) {
-            snprintf(err, errn, "The game's sdk has no usable %s.", NAMES[k]);
+            snprintf(err, errn, tr("The game's sdk has no usable %s."), NAMES[k]);
             return false;
         }
         out->target[k] = (uint32_t)sym_value(&ss, (uint32_t)i);
@@ -430,7 +431,7 @@ bool aoc_locate(const NsoImage *sdk, const NsoImage *main, AocSites *out, char *
             at = i >= 0 ? (long)sym_value(&ss, (uint32_t)i) : -1;
         }
         if (at < 0) {
-            snprintf(err, errn, "The game's sdk is too old for this way of mounting add-on content (no %s).", CALLED[k]);
+            snprintf(err, errn, tr("The game's sdk is too old for this way of mounting add-on content (no %s)."), CALLED[k]);
             return false;
         }
         out->callee[k] = (uint32_t)at;
@@ -438,7 +439,7 @@ bool aoc_locate(const NsoImage *sdk, const NsoImage *main, AocSites *out, char *
     long stub = plt_stub(main, &ms, MOUNT_ROM);
     long stub_idx = plt_stub(main, &ms, MOUNT_ROM_IDX);
     if (stub < 0 && stub_idx < 0) {
-        snprintf(err, errn, "The game does not mount its RomFS the usual way (no nn::fs::MountRom call).");
+        snprintf(err, errn, tr("The game does not mount its RomFS the usual way (no nn::fs::MountRom call)."));
         return false;
     }
     MountScan s3, s4;
@@ -655,7 +656,7 @@ static bool build_bodies(const AocSites *s, const int *indices, int count, Bodie
     char template[PATH_ROOM] = {0};
     int len = snprintf(template, sizeof(template), "%s:/" AOC_DIRECTORY "/0000.romfs", s->mount_name);
     if (len + 1 > PATH_ROOM) {
-        snprintf(err, errn, "The game's RomFS mount name (%s) is too long.", s->mount_name);
+        snprintf(err, errn, tr("The game's RomFS mount name (%s) is too long."), s->mount_name);
         return false;
     }
     int digits_at = (int)(strstr(template, "/0000.") - template) + 1;
@@ -737,7 +738,7 @@ static bool build_bodies(const AocSites *s, const int *indices, int count, Bodie
     ok = ok && put(b, AOC_MOUNT, &a, template, PATH_ROOM);
 
     if (!ok) {
-        snprintf(err, errn, "The new sdk code could not be assembled.");
+        snprintf(err, errn, tr("The new sdk code could not be assembled."));
         return false;
     }
     int32_t *table = malloc(4 * ((size_t)count + 1));
@@ -745,7 +746,7 @@ static bool build_bodies(const AocSites *s, const int *indices, int count, Bodie
     if (!table || !halves) {
         free(table);
         free(halves);
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return false;
     }
     int nranges = 0;
@@ -779,7 +780,7 @@ static bool build_bodies(const AocSites *s, const int *indices, int count, Bodie
          try_list(b, s, true, nranges, halves, 4 * (size_t)nranges, false);
     free(table);
     free(halves);
-    if (!ok) snprintf(err, errn, "%d add-on contents are more than this game's sdk has room for.", count);
+    if (!ok) snprintf(err, errn, tr("%d add-on contents are more than this game's sdk has room for."), count);
     return ok;
 }
 
@@ -787,12 +788,12 @@ static int cmp_int(const void *x, const void *y) { return *(const int *)x - *(co
 
 int aoc_apply(NsoImage *sdk, const AocSites *s, const int *indices_in, int count, char *err, size_t errn) {
     if (count < 0 || count > AOC_MAX_INDEX + 1) {
-        snprintf(err, errn, "At most %d add-on contents can be built in.", AOC_MAX_INDEX + 1);
+        snprintf(err, errn, tr("At most %d add-on contents can be built in."), AOC_MAX_INDEX + 1);
         return -1;
     }
     int *indices = malloc(sizeof(int) * ((size_t)count + 1));
     if (!indices) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         return -1;
     }
     if (count > 0) {
@@ -801,7 +802,7 @@ int aoc_apply(NsoImage *sdk, const AocSites *s, const int *indices_in, int count
     }
     for (int i = 0; i < count; i++)
         if (indices[i] < 0 || indices[i] > AOC_MAX_INDEX || (i && indices[i] == indices[i - 1])) {
-            snprintf(err, errn, "Add-on content numbers must be different numbers from 0 to %d.", AOC_MAX_INDEX);
+            snprintf(err, errn, tr("Add-on content numbers must be different numbers from 0 to %d."), AOC_MAX_INDEX);
             free(indices);
             return -1;
         }
@@ -815,7 +816,7 @@ int aoc_apply(NsoImage *sdk, const AocSites *s, const int *indices_in, int count
     int changed = 0;
     for (int k = 0; k < AOC_TARGETS; k++) {
         if (b->size[k] > s->room[k]) {
-            snprintf(err, errn, "The new %s is %u bytes, the function it replaces only %u.", NAMES[k], (unsigned)b->size[k],
+            snprintf(err, errn, tr("The new %s is %u bytes, the function it replaces only %u."), NAMES[k], (unsigned)b->size[k],
                      s->room[k]);
             free(b);
             return -1;
@@ -1180,7 +1181,7 @@ bool romfs_plan(RomfsReadFn read, void *user, const uint8_t header[0x50], uint64
     memset(out, 0, sizeof(*out));
     Tables t;
     if (count < 1 || !tables_read(read, user, header, &t)) {
-        snprintf(err, errn, "The game's romfs.bin does not have readable RomFS tables.");
+        snprintf(err, errn, tr("The game's romfs.bin does not have readable RomFS tables."));
         return false;
     }
     uint32_t *records = malloc(sizeof(uint32_t) * (size_t)count);
@@ -1190,7 +1191,7 @@ bool romfs_plan(RomfsReadFn read, void *user, const uint8_t header[0x50], uint64
         free(out->file_offset);
         out->file_offset = NULL;
         tables_free(&t);
-        snprintf(err, errn, "Not enough memory for the new RomFS tables.");
+        snprintf(err, errn, tr("Not enough memory for the new RomFS tables."));
         return false;
     }
     bool ok = false;
@@ -1199,11 +1200,11 @@ bool romfs_plan(RomfsReadFn read, void *user, const uint8_t header[0x50], uint64
     for (int i = 1; i <= 7; i += 2)
         if (t.h[i] + t.h[i + 1] > tables_end) tables_end = t.h[i] + t.h[i + 1];
     if (append_at < tables_end || !name_len || strchr(directory, '/')) {
-        snprintf(err, errn, "The append does not fit the image.");
+        snprintf(err, errn, tr("The append does not fit the image."));
         goto done;
     }
     if (find_dir(&t, directory) >= 0) {
-        snprintf(err, errn, "The game's romfs.bin already holds /%s.", directory);
+        snprintf(err, errn, tr("The game's romfs.bin already holds /%s."), directory);
         goto done;
     }
     {
@@ -1236,7 +1237,7 @@ bool romfs_plan(RomfsReadFn read, void *user, const uint8_t header[0x50], uint64
         uint64_t total = files_end + t.h[2] + dir_meta + t.h[6] + file_meta - mem_from;
         uint8_t *buf = calloc(1, (size_t)total);
         if (!buf) {
-            snprintf(err, errn, "Not enough memory for the new RomFS tables.");
+            snprintf(err, errn, tr("Not enough memory for the new RomFS tables."));
             goto done;
         }
         for (int i = 0; i < count; i++)

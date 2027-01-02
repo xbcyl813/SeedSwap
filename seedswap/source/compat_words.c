@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "compat_words.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -349,7 +350,7 @@ bool cw_parse(const uint8_t *data, size_t size, CwInfo *out, char *err, size_t e
         const uint8_t *json;
         size_t n;
         if (!romfs_find(data, size, NAME, &json, &n)) {
-            snprintf(err, errn, "the system data holds no " NAME);
+            snprintf(err, errn, tr("the system data holds no " NAME));
             return false;
         }
         data = json;
@@ -409,7 +410,7 @@ static uint8_t *read_source(uint64_t id, const char *env, size_t *n, int *state,
     FsStorage st;
     Result rc = fsOpenDataStorageByDataId(&st, id, NcmStorageId_BuiltInSystem);
     if (R_FAILED(rc)) {
-        snprintf(why, whyn, "system data %016llx could not be opened (%08x)", (unsigned long long)id, (unsigned)rc);
+        snprintf(why, whyn, tr("system data %016llx could not be opened (%08x)"), (unsigned long long)id, (unsigned)rc);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -421,7 +422,7 @@ static uint8_t *read_source(uint64_t id, const char *env, size_t *n, int *state,
     fsStorageClose(&st);
     if (R_FAILED(rc)) {
         free(buf);
-        snprintf(why, whyn, "system data %016llx could not be read (%08x)", (unsigned long long)id, (unsigned)rc);
+        snprintf(why, whyn, tr("system data %016llx could not be read (%08x)"), (unsigned long long)id, (unsigned)rc);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -443,7 +444,7 @@ static uint8_t *read_source(uint64_t id, const char *env, size_t *n, int *state,
     }
     if (f) fclose(f);
     if (!buf) {
-        snprintf(why, whyn, "%s could not be read", path);
+        snprintf(why, whyn, tr("%s could not be read"), path);
         *state = CW_UNREADABLE;
         return NULL;
     }
@@ -470,7 +471,7 @@ int cw_for_game(uint64_t program_id, uint64_t app_id, uint64_t version, CompatWo
         return state;
     }
     if (cw_lookup(&info, program_id, app_id, version, out)) return CW_FOUND;
-    snprintf(why, whyn, out->record_id ? "the record has no application-layer settings" : "no record for this game");
+    snprintf(why, whyn, out->record_id ? tr("the record has no application-layer settings") : tr("no record for this game"));
     return CW_NONE;
 }
 
@@ -554,7 +555,7 @@ int cw_launch_block(uint64_t app_id, uint32_t *version, char *why, size_t whyn) 
     const uint8_t *json = data;
     size = n;
     if (n >= 8 && rd64(data) == 0x50 && !romfs_find(data, n, BLOCK_NAME, &json, &size)) {
-        snprintf(why, whyn, "the system data holds no " BLOCK_NAME);
+        snprintf(why, whyn, tr("the system data holds no " BLOCK_NAME));
         free(data);
         return -1;
     }
@@ -563,7 +564,7 @@ int cw_launch_block(uint64_t app_id, uint32_t *version, char *why, size_t whyn) 
     bool ok = js_object(&j, block_top_key, &b) && b.seen;
     free(data);
     if (!ok) {
-        snprintf(why, whyn, BLOCK_NAME " is not in the form SeedSwap knows");
+        snprintf(why, whyn, tr(BLOCK_NAME " is not in the form SeedSwap knows"));
         return -1;
     }
     *version = b.newest;
@@ -820,7 +821,7 @@ bool cw_apply(FixModule *mods, int count, const CompatWords *cw, FixRecord *r, u
     bool is32 = nso_is32(main);
     bool any = false;
     for (int i = 0; i < CW_FIELDS; i++) any |= cw->words[i] != 0;
-    if (!any) return not_placed(r, "the record has no application-layer settings");
+    if (!any) return not_placed(r, tr("the record has no application-layer settings"));
     if (!sdk) return not_placed(r, "the game has no sdk module");
     long long hook = fixes_defined(sdk, "nnosInitialize");
     if (hook <= 0 || elsewhere) return not_placed(r, "nnosInitialize is not defined only in the sdk");

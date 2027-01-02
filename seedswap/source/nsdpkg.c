@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nsdpkg.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,10 +117,10 @@ static bool tree_end(Section *s, const char *name, char *err, size_t errn) {
     uint8_t digest[32];
     static const uint8_t zero[NUPKG_IVFC_BLOCK];
     size_t in = (size_t)(s->hashed % NUPKG_IVFC_BLOCK);
-    if (s->hashed != s->image.size) return say(err, errn, "The game data was not read in full.");
+    if (s->hashed != s->image.size) return say(err, errn, tr("The game data was not read in full."));
     fsha256_final(&s->whole, digest);
     if (s->has_sha && memcmp(digest, s->sha256, 32)) {
-        snprintf(err, errn, "%s does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again.", name);
+        snprintf(err, errn, tr("%s does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again."), name);
         return false;
     }
     if (in) {
@@ -156,7 +157,7 @@ static bool head_now(Section *s, const char *name, char *err, size_t errn) {
     if (ok && s->has_sha) {
         fsha256(image, (size_t)s->image.size, digest);
         if (memcmp(digest, s->sha256, 32)) {
-            snprintf(err, errn, "%s does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again.", name);
+            snprintf(err, errn, tr("%s does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again."), name);
             ok = false;
         }
     }
@@ -179,7 +180,7 @@ bool nsdpkg_prepare(NsdPkg *d, int entry, char *err, size_t errn) {
     Content *c = &d->list[entry];
     if (c->ready) return true;
     char name[40];
-    snprintf(name, sizeof(name), "A file of %016llx", (unsigned long long)c->id);
+    snprintf(name, sizeof(name), tr("A file of %016llx"), (unsigned long long)c->id);
     for (int i = 0; i < SECTIONS; i++) {
         Section *s = &c->s[i];
         static const uint8_t none[32];
@@ -290,7 +291,7 @@ bool nsdpkg_hash_feed(Nca *n, uint64_t off, const void *data, size_t size) {
 bool nsdpkg_hash_end(Nca *n, uint8_t h[0xc00], char *err, size_t errn) {
     Content *c = content_of(n);
     Section *s = &c->s[c->later];
-    if (!s->table[0]) return say(err, errn, "The game data was not read in full.");
+    if (!s->table[0]) return say(err, errn, tr("The game data was not read in full."));
     if (!tree_end(s, n->e->name, err, errn)) return false;
     header_section(c->header, c->later, s);
     header_section(h, c->later, s);
@@ -321,10 +322,10 @@ bool nsdpkg_hash_all(Nca *n, ProgressFn cb, char *err, size_t errn) {
     bool ok = buf || say(err, errn, "Not enough memory.");
     for (uint64_t at = 0; ok && at < s->image.size;) {
         size_t k = s->image.size - at < CHUNK ? (size_t)(s->image.size - at) : CHUNK;
-        if (!nca_read_raw(n, from + at, buf, k)) ok = say(err, errn, "The game data could not be read; the dump is cut short or damaged.");
+        if (!nca_read_raw(n, from + at, buf, k)) ok = say(err, errn, tr("The game data could not be read; the dump is cut short or damaged."));
         else if (!nsdpkg_hash_feed(n, from + at, buf, k)) ok = say(err, errn, "Not enough memory.");
         at += k;
-        if (ok && cb && !cb((float)((double)at / (double)s->image.size), "Checking the game data")) ok = say(err, errn, "Stopped.");
+        if (ok && cb && !cb((float)((double)at / (double)s->image.size), tr("Checking the game data"))) ok = say(err, errn, "Stopped.");
     }
     free(buf);
     return ok && nsdpkg_hash_end(n, n->header, err, errn);
@@ -350,7 +351,7 @@ uint64_t nsdpkg_romfs_size(const Pkg *p, int entry) {
 bool nsdpkg_romfs_copy(const Pkg *p, int entry, NsdWriteFn write, void *wuser, uint64_t to, uint8_t sha[32],
                        NsdCopyFn progress, void *puser, char *err, size_t errn) {
     const Section *s = only_romfs(p, entry);
-    if (!s) return say(err, errn, "The .nsd holds no game data there.");
+    if (!s) return say(err, errn, tr("The .nsd holds no game data there."));
     const uint64_t total = s->image.size;
     uint8_t *buf = malloc(CHUNK);
     FastSha256 c;
@@ -358,8 +359,8 @@ bool nsdpkg_romfs_copy(const Pkg *p, int entry, NsdWriteFn write, void *wuser, u
     bool ok = buf || say(err, errn, "Not enough memory.");
     for (uint64_t at = 0; ok && at < total;) {
         size_t n = total - at < CHUNK ? (size_t)(total - at) : CHUNK;
-        if (nsdRead(&s->image, at, buf, n)) ok = say(err, errn, "The .nsd could not be read; it is cut short or damaged.");
-        else if (write(wuser, to + at, buf, n)) ok = say(err, errn, "The DLC could not be written to the SD card.");
+        if (nsdRead(&s->image, at, buf, n)) ok = say(err, errn, tr("The .nsd could not be read; it is cut short or damaged."));
+        else if (write(wuser, to + at, buf, n)) ok = say(err, errn, tr("The DLC could not be written to the SD card."));
         if (ok) fsha256_update(&c, buf, n);
         at += n;
         if (ok && progress && !progress(puser, at, total)) ok = say(err, errn, "Stopped.");
@@ -367,7 +368,7 @@ bool nsdpkg_romfs_copy(const Pkg *p, int entry, NsdWriteFn write, void *wuser, u
     fsha256_final(&c, sha);
     free(buf);
     if (ok && s->has_sha && memcmp(sha, s->sha256, 32))
-        ok = say(err, errn, "The DLC does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again.");
+        ok = say(err, errn, tr("The DLC does not have the checksum its .nsd gives: the dump is damaged. Dump or copy it again."));
     return ok;
 }
 
@@ -431,7 +432,7 @@ static Content *content_add(NsdPkg *d, Pkg *p, const char *name, uint8_t type, u
 }
 
 static bool content_done(NsdPkg *d, Pkg *p, Content *c, char *err, size_t errn) {
-    if (!content_layout(c)) return say(err, errn, "A file in the .nsd has a size SeedSwap can't handle.");
+    if (!content_layout(c)) return say(err, errn, tr("A file in the .nsd has a size SeedSwap can't handle."));
     c->offset = d->end;
     d->end += c->size;
     p->entries[c - d->list].offset = c->offset;
@@ -535,7 +536,7 @@ static bool record_add(NsdPkg *d, Pkg *p, const NsdRecord *base, const NsdRecord
             if (e->has_code_info) p->entries[x->content].code_info = e->code_info;
             ok = content_done(d, p, c, err, errn);
         }
-    if (ok && base && !(old = record_read(&d->nsd, base, &old_size))) ok = say(err, errn, "A content record can't be read.");
+    if (ok && base && !(old = record_read(&d->nsd, base, &old_size))) ok = say(err, errn, tr("A content record can't be read."));
     const size_t extended = old && 0x20u + (old[0xe] | old[0xf] << 8) <= old_size ? (size_t)(old[0xe] | old[0xf] << 8) : 0x10;
     const size_t size = 0x20 + extended + CNMT_RECORD * (size_t)count + 0x20;
     char file[48], name[48];
@@ -614,7 +615,7 @@ bool nsdpkg_open(Pkg *p, char *err, size_t errn) {
     d->user = p->user;
     char problem[256];
     if (nsdOpen(&d->nsd, (NsdSource){source_read, d, p->size}, problem)) {
-        snprintf(err, errn, "The .nsd can't be used: %s.", problem);
+        snprintf(err, errn, tr("The .nsd can't be used: %s."), problem);
         return false;
     }
     p->count = 0;
@@ -648,7 +649,7 @@ bool nsdpkg_info(PkgReadFn read, void *user, uint64_t size, NsdInfo *out, char *
     Reader reader = {read, user};
     NsdSource file = {reader_read, &reader, size};
     NsdPfs0 pfs0;
-    if (nsdPfs0Open(&file, &pfs0)) return say(err, errn, "not an .nsd SeedSwap can read");
+    if (nsdPfs0Open(&file, &pfs0)) return say(err, errn, tr("not an .nsd SeedSwap can read"));
     NsdRecord *list = calloc((size_t)pfs0.count + 1, sizeof(*list));
     uint32_t count = 0;
     bool ok = list != NULL;
@@ -688,5 +689,5 @@ bool nsdpkg_info(PkgReadFn read, void *user, uint64_t size, NsdInfo *out, char *
     for (uint32_t i = 0; list && i < count; i++) nsdRecordFree(&list[i]);
     free(list);
     nsdPfs0Free(&pfs0);
-    return ok || say(err, errn, "not an .nsd SeedSwap can read");
+    return ok || say(err, errn, tr("not an .nsd SeedSwap can read"));
 }

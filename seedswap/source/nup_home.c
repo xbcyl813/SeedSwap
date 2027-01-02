@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "nup_home.h"
+#include "i18n.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "home_prebuild.h"
+#include "nup.h"
 #include "util.h"
 
 static ProgressFn g_cb;
 static float g_from, g_to;
+
+static int nup_home_read(void *user, uint64_t off, void *buf, size_t n) {
+    size_t got = 0;
+    return vfs_read((VfsFile *)user, (int64_t)off, buf, n, &got) != 0 || got != n;
+}
 
 static bool part_progress(float frac, const char *text) {
     if (!g_cb) return true;
@@ -48,7 +56,7 @@ uint64_t nup_home_bytes(const ConvertPlan *plan) {
 bool nup_home_install(Library *L, ConvertPlan *plan, HomeWhere where, const char *keys_path, const NupHomeStyle *style,
                       ProgressFn cb, HomeInstall *out, char *err, size_t errn) {
     if (!nup_home_can(plan)) {
-        snprintf(err, errn, "This .nup can't go straight onto HOME.");
+        snprintf(err, errn, tr("This .nup can't go straight onto HOME."));
         return false;
     }
     plan->direct = true;
@@ -83,6 +91,29 @@ bool nup_home_install(Library *L, ConvertPlan *plan, HomeWhere where, const char
     };
     part(cb, 0.94f, 1.0f);
     ok = home_install(stub, NULL, keys_path, 0, &t, NULL, 0, part_progress, out, err, errn);
+    if (ok) {
+        uint64_t app = out ? out->app_id : (c->program_id & ~0xFFFull);
+        const uint8_t *cache_icon = st.icon;
+        size_t cache_icon_n = st.icon_size;
+        uint8_t *nup_jpg = NULL;
+        size_t nup_jpg_n = 0;
+        if (!cache_icon) {
+            VfsFile *f = vfs_open(VFS_SD, plan->base_path, false);
+            if (f) {
+                char e2[200];
+                Nup *n = nup_open(nup_home_read, f, (uint64_t)vfs_size(f), e2, sizeof(e2));
+                if (n) {
+                    nup_icon(n, &nup_jpg, &nup_jpg_n);
+                    nup_close(n);
+                }
+                vfs_close(f);
+                cache_icon = nup_jpg;
+                cache_icon_n = nup_jpg_n;
+            }
+        }
+        home_icon_cache_set(app, cache_icon, cache_icon_n);
+        free(nup_jpg);
+    }
 done:
     part(NULL, 0, 1);
     home_prebuild_destroy(pb, true);

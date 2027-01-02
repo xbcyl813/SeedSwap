@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "stage.h"
+#include "i18n.h"
 #include "stand.h"
 
 #include "hosts.h"
@@ -67,9 +68,9 @@ static bool exefs_section(Nca *program, NcaSection *out, char *err, size_t errn)
             return true;
         }
     }
-    if (patch) return fail(err, errn, "The game's code section is stored as a patch, which SeedSwap can't read yet.");
+    if (patch) return fail(err, errn, tr("The game's code section is stored as a patch, which SeedSwap can't read yet."));
     if (!pfs) return fail(err, errn, "The game's program has no code section (ExeFS).");
-    if (!decrypts) return fail(err, errn, "The game's code does not decrypt: the title key or the keys file does not fit the dump.");
+    if (!decrypts) return fail(err, errn, tr("The game's code does not decrypt: the title key or the keys file does not fit the dump."));
     return fail(err, errn, "The game's program has no main.npdm.");
 }
 
@@ -89,18 +90,18 @@ bool stage_exefs(Nca *program, uint64_t program_id, StageExefs *out, char *err, 
     if (!exefs_section(program, &s, err, errn)) return false;
     uint64_t pfs_off = rd64(s.fs + 0x40), pfs_size = rd64(s.fs + 0x48);
     if (pfs_off > s.end - s.start || pfs_size > s.end - s.start - pfs_off || pfs_size > STAGE_EXEFS_MAX)
-        return fail(err, errn, "The game's code section lies outside its NCA; the dump is damaged.");
+        return fail(err, errn, tr("The game's code section lies outside its NCA; the dump is damaged."));
     uint8_t h[16];
     if (!nca_section_read(program, &s, pfs_off, h, 16) || memcmp(h, "PFS0", 4))
-        return fail(err, errn, "The game's code does not decrypt: the title key or the keys file does not fit the dump.");
+        return fail(err, errn, tr("The game's code does not decrypt: the title key or the keys file does not fit the dump."));
     uint32_t count = rd32(h + 4), strsize = rd32(h + 8);
     if (!count || count > STAGE_MAX_FILES || strsize > 0x10000)
-        return fail(err, errn, "The game's code section has an unexpected file table.");
+        return fail(err, errn, tr("The game's code section has an unexpected file table."));
     size_t table = 16 + 0x18 * (size_t)count + strsize;
     uint8_t *t = malloc(table + 1);
     if (!t || !nca_section_read(program, &s, pfs_off, t, table)) {
         free(t);
-        return fail(err, errn, "The game's code section could not be read.");
+        return fail(err, errn, tr("The game's code section could not be read."));
     }
     t[table] = 0;
     bool ok = true, have[4] = {0};
@@ -137,11 +138,11 @@ bool stage_exefs(Nca *program, uint64_t program_id, StageExefs *out, char *err, 
     free(t);
     if (!ok) {
         stage_exefs_free(out);
-        return fail(err, errn, "A file in the game's code section is damaged or could not be read.");
+        return fail(err, errn, tr("A file in the game's code section is damaged or could not be read."));
     }
     if (!have[0] || !have[1]) {
         stage_exefs_free(out);
-        stage_missing_code(have, "The game's code section", err, errn);
+        stage_missing_code(have, tr("The game's code section"), err, errn);
         return false;
     }
     const uint8_t *n = out->game_npdm;
@@ -150,7 +151,7 @@ bool stage_exefs(Nca *program, uint64_t program_id, StageExefs *out, char *err, 
     if (nn < 0x80 || memcmp(n, "META", 4) || (uint64_t)aci + aci_size > nn || aci_size < 0x40 || memcmp(n + aci, "ACI0", 4) ||
         rd64(n + aci + 0x10) != program_id) {
         stage_exefs_free(out);
-        return fail(err, errn, "The game's main.npdm does not name this program; the dump is damaged.");
+        return fail(err, errn, tr("The game's main.npdm does not name this program; the dump is damaged."));
     }
     return true;
 }
@@ -502,7 +503,7 @@ bool stage_image(const StageExefs *x, const uint8_t *npdm, size_t npdm_size, siz
     for (int i = 0; i < n; i++) total += f[i].size + pad_of(&f[i], npdm_pad);
     size_t padded = stage_image_size(total);
     if (padded > STAGE_EXEFS_MAX) {
-        snprintf(err, errn, "The game's code is %zu bytes, more than the %u MiB a SeedSwap game image can hold.", total,
+        snprintf(err, errn, tr("The game's code is %zu bytes, more than the %u MiB a SeedSwap game image can hold."), total,
                  (unsigned)(STAGE_EXEFS_MAX >> 20));
         return false;
     }
@@ -585,7 +586,7 @@ static int fit_services(uint8_t *aci, uint32_t aci_size, const uint8_t *allowed,
             keep += 1 + len;
         } else {
             size_t used = strlen(note);
-            snprintf(note + used, noten - used, "%s%s%.*s", used ? ", " : "", dropped ? "" : "services not signed removed: ",
+            snprintf(note + used, noten - used, "%s%s%.*s", used ? ", " : "", dropped ? "" : tr("services not signed removed: "),
                      (int)len, (const char *)s + at + 1);
             dropped++;
         }
@@ -654,9 +655,9 @@ static bool map_allowed(uint32_t at, uint32_t size, const uint8_t *k, uint32_t n
 }
 
 static const char *cap_name(int id) {
-    return id == 3 ? "thread limits" : id == 4 ? "system calls" : id == 6 || id == 7 || id == 10 ? "memory map"
-           : id == 11 ? "interrupts" : id == 13 ? "program type" : id == 14 ? "kernel version"
-           : id == 15 ? "handle table" : "debug flags";
+    return id == 3 ? tr("thread limits") : id == 4 ? tr("system calls") : id == 6 || id == 7 || id == 10 ? tr("memory map")
+           : id == 11 ? tr("interrupts") : id == 13 ? tr("program type") : id == 14 ? tr("kernel version")
+           : id == 15 ? tr("handle table") : tr("debug flags");
 }
 
 int npdm_fit_acid(uint8_t *npdm, size_t n, char *note, size_t noten) {
@@ -699,8 +700,8 @@ int npdm_fit_acid(uint8_t *npdm, size_t n, char *note, size_t noten) {
             snprintf(item, sizeof(item), "kernel version %u.%u to %u.%u", v >> 19, (v >> 15) & 0xf, want >> 19,
                      (want >> 15) & 0xf);
         else
-            snprintf(item, sizeof(item), "%s %s", cap_name(id), want == CAP_EMPTY ? "removed"
-                     : id == 4 ? "set to the host's" : "lowered");
+            snprintf(item, sizeof(item), "%s %s", cap_name(id), want == CAP_EMPTY ? tr("removed")
+                     : id == 4 ? tr("set to the host's") : tr("lowered"));
         size_t at = strlen(note);
         snprintf(note + at, noten - at, "%s%s", at ? ", " : "", item);
         wr32(k + i, want);
@@ -854,17 +855,14 @@ int stage_policy(const uint8_t *game, size_t game_size, const uint8_t *host, siz
     }
     if (jit) {
         gaps = true;
-        snprintf(text, sizeof(text), "The game asks for the JIT service (jit:u), which %s may not use and which Switch 2 "
-                 "does not have. It will close at start.", H);
+        snprintf(text, sizeof(text), tr("The game asks for the JIT service (jit:u), which %s may not use and which Switch 2 " "does not have. It will close at start."), H);
         n = add_line(out, n, max, POLICY_BLOCKER, text);
     }
     if (missing[0]) {
         gaps = true;
         bool answered = game_size > 0x0c && (game[0x0c] & 1) && stand_missing(game, game_size, host, host_size, NULL, 0);
-        snprintf(text, sizeof(text), answered ? "The game asks for system services that %s is not allowed to open: %s. "
-                 "SeedSwap's stand-in gets them through kaiHEN, or answers with an empty reply if that fails."
-                 : "The game asks for system services that %s is not allowed to open: %s. Opening them fails; many games "
-                 "only use such services optionally and run anyway.", H, missing);
+        snprintf(text, sizeof(text), answered ? tr("The game asks for system services that %s is not allowed to open: %s. " "SeedSwap's stand-in gets them through kaiHEN, or answers with an empty reply if that fails.")
+                 : tr("The game asks for system services that %s is not allowed to open: %s. Opening them fails; many games " "only use such services optionally and run anyway."), H, missing);
         n = add_line(out, n, max, POLICY_WARNING, text);
     }
     uint64_t host_fs = fs_flags(h.aci, h.aci_size, 0x20) & fs_flags(h.acid, h.acid_size, h.acid_hdr + 0x20);
@@ -873,8 +871,7 @@ int stage_policy(const uint8_t *game, size_t game_size, const uint8_t *host, siz
         if (!((game_fs & ~host_fs) >> bit & 1)) continue;
         gaps = true;
         if (bit == 18) {
-            snprintf(text, sizeof(text), "The game declares device save data (a save shared by all users); %s has "
-                     "no right to it.%s", H, device_save == 2 ? " The fix applied here redirects it to the account save."
+            snprintf(text, sizeof(text), tr("The game declares device save data (a save shared by all users); %s has " "no right to it.%s"), H, device_save == 2 ? " The fix applied here redirects it to the account save."
                      : device_save == 1 ? " Its code mounts it (nn::fs::MountDeviceSaveData), and the refused mount "
                      "usually closes the game at start. There is no fix for this game yet."
                      : " Its main program does not mount it directly, so this may not matter.");
@@ -882,8 +879,7 @@ int stage_policy(const uint8_t *game, size_t game_size, const uint8_t *host, siz
         } else {
             char unknown[12];
             snprintf(unknown, sizeof(unknown), "bit%d", bit);
-            snprintf(text, sizeof(text), "The game declares the file-system right %s, which %s lacks. A call that "
-                     "needs it is refused.", FS_BITS[bit] ? FS_BITS[bit] : unknown, H);
+            snprintf(text, sizeof(text), tr("The game declares the file-system right %s, which %s lacks. A call that " "needs it is refused."), FS_BITS[bit] ? FS_BITS[bit] : unknown, H);
             n = add_line(out, n, max, POLICY_WARNING, text);
         }
     }
@@ -901,26 +897,23 @@ int stage_policy(const uint8_t *game, size_t game_size, const uint8_t *host, siz
         }
     if (calls[0]) {
         gaps = true;
-        snprintf(text, sizeof(text), "The game may use system calls that %s's signed permissions do not include: %s. "
-                 "The kernel refuses them%s.", H, calls, jit_calls ? "; a game that needs JIT closes at start" : "");
+        snprintf(text, sizeof(text), tr("The game may use system calls that %s's signed permissions do not include: %s. " "The kernel refuses them%s."), H, calls, jit_calls ? "; a game that needs JIT closes at start" : "");
         n = add_line(out, n, max, jit_calls ? POLICY_BLOCKER : POLICY_WARNING, text);
     }
     if (!(gk.thread && hk.thread && hk.highest <= gk.highest && gk.lowest <= hk.lowest && hk.min_core <= gk.min_core &&
           gk.max_core <= hk.max_core)) {
         gaps = true;
-        snprintf(text, sizeof(text), "The game wants thread priorities or CPU cores outside what %s may use. Creating "
-                 "such a thread fails.", H);
+        snprintf(text, sizeof(text), tr("The game wants thread priorities or CPU cores outside what %s may use. Creating " "such a thread fails."), H);
         n = add_line(out, n, max, POLICY_WARNING, text);
     }
     if (gk.handle_table > (hk.handle_table < 0 ? 0 : hk.handle_table)) {
         gaps = true;
-        snprintf(text, sizeof(text), "The game asks for a larger handle table (%d) than %s has (%d); a game that opens "
-                 "very many handles could run out.", gk.handle_table, H, hk.handle_table);
+        snprintf(text, sizeof(text), tr("The game asks for a larger handle table (%d) than %s has (%d); a game that opens " "very many handles could run out."), gk.handle_table, H, hk.handle_table);
         n = add_line(out, n, max, POLICY_WARNING, text);
     }
     if (gk.program_type != hk.program_type || gk.debug_flags != hk.debug_flags) {
         gaps = true;
-        snprintf(text, sizeof(text), "The game's kernel settings (program type or debug flags) differ from %s's.", H);
+        snprintf(text, sizeof(text), tr("The game's kernel settings (program type or debug flags) differ from %s's."), H);
         n = add_line(out, n, max, POLICY_WARNING, text);
     }
     for (int i = 0; i < gk.other_count; i++) {
@@ -928,26 +921,23 @@ int stage_policy(const uint8_t *game, size_t game_size, const uint8_t *host, siz
         for (int j = 0; j < hk.other_count; j++) found |= gk.other[i] == hk.other[j];
         if (!found) {
             gaps = true;
-            snprintf(text, sizeof(text), "The game declares kernel capabilities (memory maps or interrupts) that %s's do "
-                     "not include.", H);
+            snprintf(text, sizeof(text), tr("The game declares kernel capabilities (memory maps or interrupts) that %s's do " "not include."), H);
             n = add_line(out, n, max, POLICY_WARNING, text);
             break;
         }
     }
     if (!gaps) {
-        snprintf(text, sizeof(text), "Everything the game declares (services, file-system rights, system calls, threads) is "
-                 "covered by %s's signed permissions.", H);
+        snprintf(text, sizeof(text), tr("Everything the game declares (services, file-system rights, system calls, threads) is " "covered by %s's signed permissions."), H);
         n = add_line(out, n, max, POLICY_OK, text);
     }
     if (strcmp(gk.kernel_version, hk.kernel_version)) {
-        snprintf(text, sizeof(text), "The game was built for kernel %s and runs with %s's declared %s (harmless).",
+        snprintf(text, sizeof(text), tr("The game was built for kernel %s and runs with %s's declared %s (harmless)."),
                  gk.kernel_version, H, hk.kernel_version);
         n = add_line(out, n, max, POLICY_NOTE, text);
     }
     uint32_t ggfx = rd32(game + 0x10), hgfx = rd32(host + 0x10);
     if (rd64(g.aci + 0x10) >> 56 == 0x04 && ggfx > hgfx && !NPDM_GFX_RAISABLE(ggfx)) {
-        snprintf(text, sizeof(text), "%s has less memory for graphics (%u MiB) than the game was made for (%u MiB). In "
-                 "it the game may close when it draws a lot.", H, hgfx >> 20, ggfx >> 20);
+        snprintf(text, sizeof(text), tr("%s has less memory for graphics (%u MiB) than the game was made for (%u MiB). In " "it the game may close when it draws a lot."), H, hgfx >> 20, ggfx >> 20);
         n = add_line(out, n, max, POLICY_WARNING, text);
     }
     return n;
@@ -1119,7 +1109,7 @@ static bool plan(Romfs *r) {
     if (memcmp(r->fs + 8, "IVFC", 4)) return fail(r->err, r->errn, "The game data has no hash tree (IVFC).");
     uint32_t layers = rd32(r->fs + 0x14);
     if (layers < 2 || layers > 7 || rd32(r->fs + 0x10) > 0x40)
-        return fail(r->err, r->errn, "The game data's hash tree has an unexpected shape.");
+        return fail(r->err, r->errn, tr("The game data's hash tree has an unexpected shape."));
     r->levels = (int)layers - 1;
     for (int l = 0; l < r->levels; l++) {
         r->off[l] = rd64(r->fs + 0x18 + 0x18 * l);
@@ -1316,13 +1306,13 @@ static bool card_blocks(VfsFile *f, const uint8_t *table, uint64_t table_size, u
         uint64_t at = i * block, end = j * block < data_size ? j * block : data_size;
         size_t k = (size_t)(end - at), got = 0;
         if (vfs_read(f, (int64_t)at, buf, k, &got) != 0 || got != k) {
-            snprintf(err, errn, "Reading the game data back from the SD card failed (%s).", vfs_last_error());
+            snprintf(err, errn, tr("Reading the game data back from the SD card failed (%s)."), vfs_last_error());
             return false;
         }
         if (at == 0 && header && (k < 8 || rd64(buf) != 0x50))
             return fail(err, errn, "The game data does not start with a RomFS header.");
         if (!blocks_ok(table, table_size, i, buf, k, block)) {
-            snprintf(err, errn, "The game data read back from the SD card fails its checksum near %.2f GB: %s",
+            snprintf(err, errn, tr("The game data read back from the SD card fails its checksum near %.2f GB: %s"),
                      (double)at / 1e9, patched ? "the update does not fit this base game, or a dump or the SD card is damaged."
                                                : "the dump or the SD card is damaged.");
             return false;
@@ -1399,7 +1389,7 @@ static bool packed_rows(Romfs *r, uint8_t **rows, uint32_t *count, uint64_t *end
             free(*rows);
             *rows = NULL;
             char text[160];
-            snprintf(text, sizeof(text), "The game data uses a kind of compression SeedSwap does not know (type %u).", type);
+            snprintf(text, sizeof(text), tr("The game data uses a kind of compression SeedSwap does not know (type %u)."), type);
             return fail(r->err, r->errn, text);
         }
     }
@@ -1458,14 +1448,14 @@ static bool unpack(Romfs *r, const char *path, Progress *pr, RomfsResult *out) {
     pr->total = pr->done + end;
     vfs_delete(VFS_SD, path);
     if (vfs_create(VFS_SD, path, (int64_t)end) != 0) {
-        snprintf(r->err, r->errn, "SeedSwap could not create a %.2f GB file on the SD card (%s).", (double)end / 1e9,
+        snprintf(r->err, r->errn, tr("SeedSwap could not create a %.2f GB file on the SD card (%s)."), (double)end / 1e9,
                  vfs_last_error());
         goto done;
     }
     created = true;
     f = vfs_open(VFS_SD, path, true);
     if (!f) {
-        snprintf(r->err, r->errn, "SeedSwap could not open %s for writing (%s).", path, vfs_last_error());
+        snprintf(r->err, r->errn, tr("SeedSwap could not open %s for writing (%s)."), path, vfs_last_error());
         goto done;
     }
     if (!(w = wb_start(wb_vfs_write, f, vfs_last_error, CHUNK))) {
@@ -1546,7 +1536,7 @@ static bool unpack(Romfs *r, const char *path, Progress *pr, RomfsResult *out) {
     uint64_t bad = 0;
     int c = wb_check(w, wb_vfs_read, f, &bad);
     if (c < 0) {
-        snprintf(r->err, r->errn, "Reading the game data back from the SD card failed (%s).", vfs_last_error());
+        snprintf(r->err, r->errn, tr("Reading the game data back from the SD card failed (%s)."), vfs_last_error());
         goto done;
     }
     if (c > 0) {
@@ -1562,7 +1552,7 @@ no_header:
     fail(r->err, r->errn, "The unpacked game data does not start with a RomFS header.");
     goto done;
 write_failed:
-    snprintf(r->err, r->errn, "Writing to the SD card failed (%s).", wb_failed(w) ? wb_error(w) : vfs_last_error());
+    snprintf(r->err, r->errn, tr("Writing to the SD card failed (%s)."), wb_failed(w) ? wb_error(w) : vfs_last_error());
 done:
     wb_free(w);
     if (f) vfs_close(f);
@@ -1581,12 +1571,12 @@ bool stage_romfs_packed(Nca *base, Nca *patch) {
 bool stage_romfs_size(Nca *base, Nca *patch, uint64_t *size, char *err, size_t errn) {
     NcaSection s;
     if (!data_section(base, patch, &s) || memcmp(s.fs + 8, "IVFC", 4)) {
-        snprintf(err, errn, "The game data section cannot be found.");
+        snprintf(err, errn, tr("The game data section cannot be found."));
         return false;
     }
     uint32_t layers = rd32(s.fs + 0x14);
     if (layers < 2 || layers > 7) {
-        snprintf(err, errn, "The game data's hash tree has an unexpected shape.");
+        snprintf(err, errn, tr("The game data's hash tree has an unexpected shape."));
         return false;
     }
     *size = rd64(s.fs + 0x20 + 0x18 * (layers - 2));
@@ -1640,7 +1630,7 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
         for (uint64_t at = 0; at < len;) {
             size_t k = len - at < CHUNK ? (size_t)(len - at) : CHUNK;
             if (!extent_read(&r, e, at, hashes + e->virt + at, k)) {
-                fail(err, errn, "The game data could not be read; the dump is cut short or damaged.");
+                fail(err, errn, tr("The game data could not be read; the dump is cut short or damaged."));
                 goto done;
             }
             at += k;
@@ -1671,14 +1661,14 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
 
     vfs_delete(VFS_SD, staged);
     if (vfs_create(VFS_SD, staged, (int64_t)data_size) != 0) {
-        snprintf(err, errn, "SeedSwap could not create a %.2f GB file on the SD card (%s).", (double)data_size / 1e9,
+        snprintf(err, errn, tr("SeedSwap could not create a %.2f GB file on the SD card (%s)."), (double)data_size / 1e9,
                  vfs_last_error());
         goto done;
     }
     created = true;
     f = vfs_open(VFS_SD, staged, true);
     if (!f) {
-        snprintf(err, errn, "SeedSwap could not open %s for writing (%s).", staged, vfs_last_error());
+        snprintf(err, errn, tr("SeedSwap could not open %s for writing (%s)."), staged, vfs_last_error());
         goto done;
     }
     if (!(w = wb_start(wb_vfs_write, f, vfs_last_error, CHUNK))) {
@@ -1700,11 +1690,11 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
             if (to - at < k) k = (size_t)(to - at);
             uint8_t *b = wb_buf(w);
             if (!extent_read(&r, e, at - e->virt, b, k)) {
-                fail(err, errn, "The game data could not be read; the dump is cut short or damaged.");
+                fail(err, errn, tr("The game data could not be read; the dump is cut short or damaged."));
                 goto done;
             }
             if (!piece_ok(table, table_size, data_size, block, p, b, k, marks)) {
-                snprintf(err, errn, "The game data fails its checksum near %.2f GB: %s", (double)p / 1e9,
+                snprintf(err, errn, tr("The game data fails its checksum near %.2f GB: %s"), (double)p / 1e9,
                          patch ? "the update does not fit this base game, or one of the two files is damaged."
                                : "the dump is damaged. Dump or download it again.");
                 goto done;
@@ -1714,7 +1704,7 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
                 sha_next += k;
             } else sha_next = UINT64_MAX;
             if (!wb_put(w, p, k)) {
-                snprintf(err, errn, "Writing to the SD card failed (%s).", wb_error(w));
+                snprintf(err, errn, tr("Writing to the SD card failed (%s)."), wb_error(w));
                 goto done;
             }
             if (e->src == 0) out->from_base += k;
@@ -1728,7 +1718,7 @@ bool stage_romfs(Nca *base, Nca *patch, const char *path, ProgressFn cb, RomfsRe
         }
     }
     if (!wb_finish(w) || vfs_flush(f) != 0) {
-        snprintf(err, errn, "Writing to the SD card failed (%s).", wb_failed(w) ? wb_error(w) : vfs_last_error());
+        snprintf(err, errn, tr("Writing to the SD card failed (%s)."), wb_failed(w) ? wb_error(w) : vfs_last_error());
         goto done;
     }
     vfs_close(f);

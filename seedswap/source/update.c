@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "update.h"
+#include "i18n.h"
 
 #include <ctype.h>
 #include <json-c/json.h>
@@ -113,7 +114,7 @@ bool update_parse(const void *json, size_t n, UpdateInfo *u, char *err, size_t e
     unsigned v[3];
     const char *rest, *tag = root && json_object_is_type(root, json_type_object) ? text_of(root, "tag_name") : "";
     if (!version_read(tag, v, &rest) || strlen(tag) >= sizeof(u->version)) {
-        snprintf(err, errn, "GitHub's answer has no version in it.");
+        snprintf(err, errn, tr("GitHub's answer has no version in it."));
         goto done;
     }
     snprintf(u->version, sizeof(u->version), "%s", *tag == 'v' || *tag == 'V' ? tag + 1 : tag);
@@ -125,7 +126,7 @@ bool update_parse(const void *json, size_t n, UpdateInfo *u, char *err, size_t e
         if (json_object_is_type(a, json_type_object) && !strcmp(text_of(a, "name"), UPDATE_FILE)) file = a;
     }
     if (!file) {
-        snprintf(err, errn, "SeedSwap %s has no " UPDATE_FILE " to download yet. Try again later.", u->version);
+        snprintf(err, errn, tr("SeedSwap %s has no " UPDATE_FILE " to download yet. Try again later."), u->version);
         goto done;
     }
     json_object *size = NULL;
@@ -133,13 +134,13 @@ bool update_parse(const void *json, size_t n, UpdateInfo *u, char *err, size_t e
     const char *url = text_of(file, "browser_download_url");
     if (u->size <= 0 || u->size > NRO_MAX || strncmp(url, DOWNLOAD_START, strlen(DOWNLOAD_START)) ||
         strlen(url) >= sizeof(u->url) || !digest_read(text_of(file, "digest"), u->sha256)) {
-        snprintf(err, errn, "GitHub's answer has no usable size, address or SHA-256 for SeedSwap %s.", u->version);
+        snprintf(err, errn, tr("GitHub's answer has no usable size, address or SHA-256 for SeedSwap %s."), u->version);
         goto done;
     }
     snprintf(u->url, sizeof(u->url), "%s", url);
     u->notes = plain_notes(text_of(root, "body"));
     if (!u->notes) {
-        snprintf(err, errn, "Not enough memory.");
+        snprintf(err, errn, tr("Not enough memory."));
         goto done;
     }
     ok = true;
@@ -181,11 +182,11 @@ static bool nro_ok(const uint8_t *b, size_t n) {
 static bool write_checked(const char *path, const uint8_t *b, size_t n, const uint8_t want[32], ProgressFn cb,
                           char *err, size_t errn) {
     if (is_file(path) && vfs_delete(VFS_SD, path) != 0) {
-        snprintf(err, errn, "The old temporary file can't be deleted: %s", vfs_last_error());
+        snprintf(err, errn, tr("The old temporary file can't be deleted: %s"), vfs_last_error());
         return false;
     }
     if (vfs_create(VFS_SD, path, (int64_t)n) != 0) {
-        snprintf(err, errn, "The SD card can't be written: %s", vfs_last_error());
+        snprintf(err, errn, tr("The SD card can't be written: %s"), vfs_last_error());
         return false;
     }
     VfsFile *f = vfs_open(VFS_SD, path, true);
@@ -193,14 +194,14 @@ static bool write_checked(const char *path, const uint8_t *b, size_t n, const ui
     for (size_t at = 0; ok && at < n; at += STEP) {
         size_t k = n - at < STEP ? n - at : STEP;
         ok = vfs_write(f, (int64_t)at, b + at, k) == 0;
-        if (ok && cb && !cb((float)at / (float)n / 2, "Writing it to the SD card")) {
+        if (ok && cb && !cb((float)at / (float)n / 2, tr("Writing it to the SD card"))) {
             vfs_close(f);
-            snprintf(err, errn, "Stopped.");
+            snprintf(err, errn, tr("Stopped."));
             return false;
         }
     }
     if (ok) ok = vfs_flush(f) == 0;
-    if (!ok) snprintf(err, errn, "The SD card can't be written: %s", vfs_last_error());
+    if (!ok) snprintf(err, errn, tr("The SD card can't be written: %s"), vfs_last_error());
     if (f) vfs_close(f);
     if (!ok) return false;
 
@@ -213,10 +214,10 @@ static bool write_checked(const char *path, const uint8_t *b, size_t n, const ui
         size_t k = n - at < STEP ? n - at : STEP, r = 0;
         ok = vfs_read(f, (int64_t)at, back, k, &r) == 0 && r == k;
         if (ok) fsha256_update(&h, back, k);
-        if (ok && cb && !cb(0.5f + (float)at / (float)n / 2, "Checking it on the SD card")) {
+        if (ok && cb && !cb(0.5f + (float)at / (float)n / 2, tr("Checking it on the SD card"))) {
             vfs_close(f);
             free(back);
-            snprintf(err, errn, "Stopped.");
+            snprintf(err, errn, tr("Stopped."));
             return false;
         }
     }
@@ -224,7 +225,7 @@ static bool write_checked(const char *path, const uint8_t *b, size_t n, const ui
     if (f) vfs_close(f);
     free(back);
     if (!ok || memcmp(got, want, 32)) {
-        snprintf(err, errn, "The file on the SD card is not what was written. The card may be failing.");
+        snprintf(err, errn, tr("The file on the SD card is not what was written. The card may be failing."));
         return false;
     }
     return true;
@@ -236,19 +237,19 @@ static bool swap_in(const char *path, const char *tmp, char *err, size_t errn) {
     bool had = is_file(path);
     if (had) {
         if (is_file(bak) && vfs_delete(VFS_SD, bak) != 0) {
-            snprintf(err, errn, "SD:%s can't be replaced: %s", bak, vfs_last_error());
+            snprintf(err, errn, tr("SD:%s can't be replaced: %s"), bak, vfs_last_error());
             return false;
         }
         if (vfs_rename(VFS_SD, path, bak) != 0) {
-            snprintf(err, errn, "SD:%s can't be renamed: %s", path, vfs_last_error());
+            snprintf(err, errn, tr("SD:%s can't be renamed: %s"), path, vfs_last_error());
             return false;
         }
     }
     if (vfs_rename(VFS_SD, tmp, path) == 0) return true;
-    snprintf(err, errn, "The new file can't be put in place: %s", vfs_last_error());
+    snprintf(err, errn, tr("The new file can't be put in place: %s"), vfs_last_error());
     if (had && vfs_rename(VFS_SD, bak, path) != 0) {
         size_t len = strlen(err);
-        snprintf(err + len, errn - len, "\n\nThe old SeedSwap is now SD:%s. Rename it back to " UPDATE_FILE ".", bak);
+        snprintf(err + len, errn - len, tr("\n\nThe old SeedSwap is now SD:%s. Rename it back to " UPDATE_FILE "."), bak);
     }
     return false;
 }
@@ -261,16 +262,16 @@ bool update_install(const UpdateInfo *u, const char *path, HttpsProgressFn progr
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     int64_t room = vfs_free_space(VFS_SD);
     if (room >= 0 && room < u->size + 1024 * 1024) {
-        snprintf(err, errn, "The SD card is full.");
+        snprintf(err, errn, tr("The SD card is full."));
         return false;
     }
     if (!plat_https_get(u->url, &b, &n, (size_t)u->size, progress, user, err, errn)) return false;
     fsha256(b, n, got);
     bool ok = (int64_t)n == u->size && !memcmp(got, u->sha256, 32);
-    if (!ok) snprintf(err, errn, "The download is damaged. Try again.");
+    if (!ok) snprintf(err, errn, tr("The download is damaged. Try again."));
     else if (!nro_ok(b, n)) {
         ok = false;
-        snprintf(err, errn, "The download is not a homebrew app.");
+        snprintf(err, errn, tr("The download is not a homebrew app."));
     }
     if (ok) {
         char dir[600];

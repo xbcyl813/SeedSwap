@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #define _GNU_SOURCE
 #include "platform.h"
+#include "i18n.h"
 #include "mtp_install.h"
 #include "sigcmd.h"
 #include "titleinfo.h"
@@ -1017,7 +1018,7 @@ int home_move_install(HomeWhere from, HomeWhere to, uint64_t app,
             ok = fread(buf, 1, k, in) == k && fwrite(buf, 1, k, out) == k;
             off += (int64_t)k;
             done += (int64_t)k;
-            if (ok && cb && !cb(total > 0 ? (float)done / (float)total : 1.0f, "Moving the game")) {
+            if (ok && cb && !cb(total > 0 ? (float)done / (float)total : 1.0f, tr("Moving the game"))) {
                 *stopped = true;
                 ok = false;
             }

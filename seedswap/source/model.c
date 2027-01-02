@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "model.h"
+#include "i18n.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -260,7 +261,7 @@ const char *lib_cleanup_note(void) {
     static char note[1400];
     note[0] = 0;
     if (!g_clean_deleted[0]) return note;
-    snprintf(note, sizeof(note), "Deleted:\n%s%s%s", g_clean_deleted, g_clean_kept[0] ? "\nKept:\n" : "", g_clean_kept);
+    snprintf(note, sizeof(note), tr("Deleted:\n%s%s%s"), g_clean_deleted, g_clean_kept[0] ? "\nKept:\n" : "", g_clean_kept);
     size_t k = strlen(note);
     while (k && note[k - 1] == '\n') note[--k] = 0;
     return note;
@@ -309,8 +310,8 @@ static void old_loader_cleanup(Library *L) {
     if (L->old_loader || klfs_level() < 2) {
         bool d = false;
         if (vfs_stat(VFS_SD, "/ns2jb-modloader", &d, NULL) == 0 || vfs_stat(VFS_SD, "/kaihen/ml", &d, NULL) == 0)
-            clean_note(g_clean_kept, sizeof(g_clean_kept), "The loader's other files, until kaiHEN's LayeredFS "
-                       "is on (kaiHEN 1.0.0 or newer)\n");
+            clean_note(g_clean_kept, sizeof(g_clean_kept), tr("The loader's other files, until kaiHEN's LayeredFS "
+                       "is on (kaiHEN 1.0.0 or newer)\n"));
         return;
     }
     rmtree_logged(OLD_LOADER ".off");
@@ -357,8 +358,8 @@ static void kaihen_text_update(void) {
     char kai[48];
     if (level < 0) snprintf(kai, sizeof(kai), "kaiHEN isn't running");
     else if (name) snprintf(kai, sizeof(kai), "kaiHEN %s", name);
-    else snprintf(kai, sizeof(kai), "kaiHEN%s", plat_hen_protocol() >= 15 ? " 1.0.0 or newer"
-                                                : level >= 3 ? " 20261201 or newer" : "");
+    else snprintf(kai, sizeof(kai), tr("kaiHEN%s"), plat_hen_protocol() >= 15 ? tr(" 1.0.0 or newer")
+                                                : level >= 3 ? tr(" 20261201 or newer") : "");
     const char *sig = "";
     static bool plugin_checked;
     if (level >= 0 && !plugin_checked && (vfs_stat(VFS_SD, SIGCMD_PLUGIN_FILE, NULL, NULL) == 0 ||
@@ -376,7 +377,7 @@ static void kaihen_text_update(void) {
         int on = src == SIGSRC_HEN || src == SIGSRC_PLUGIN ? plat_signature_patches() : -1;
         sig = src == SIGSRC_HEN ? (on == 1 ? ", signature patches on" : ", signature patches off")
             : src == SIGSRC_PLUGIN ? (on == 1 ? ", signature patches on (plugin)" : ", signature patches off (plugin)")
-            : src == SIGSRC_PLUGIN_OLD_HEN ? ", plugin needs kaiHEN 1.0.0 or newer"
+            : src == SIGSRC_PLUGIN_OLD_HEN ? tr(", plugin needs kaiHEN 1.0.0 or newer")
             : src == SIGSRC_PLUGIN_NO_FS ? ", plugin not working"
             : src == SIGSRC_PLUGIN_OUTDATED ? ", old plugin running" : "";
     }
@@ -392,13 +393,11 @@ const char *lib_kaihen_text(void) { return g_kaihen_text; }
 
 const char *lib_klfs_off(const Library *L) {
     if (L->old_loader_gone)
-        return "SeedSwap removed its old loader (SD:" OLD_LOADER "). Restart the console to turn kaiHEN's "
-               "LayeredFS on.";
+        return tr("SeedSwap removed its old loader (SD:" OLD_LOADER "). Restart the console to turn kaiHEN's "
+               "LayeredFS on.");
     if (L->old_loader)
-        return "SeedSwap's old loader is still on the SD card and keeps kaiHEN's LayeredFS off. Delete "
-               "SD:" OLD_LOADER " and restart.";
-    return "kaiHEN's LayeredFS isn't on. SeedSwap needs kaiHEN 1.0.0 or newer; "
-           "SD:/kaihen/layeredfs/status.txt says why it's off.";
+        return tr("SeedSwap's old loader is still on the SD card and keeps kaiHEN's LayeredFS off. Delete " "SD:" OLD_LOADER " and restart.");
+    return tr("kaiHEN's LayeredFS isn't on. SeedSwap needs kaiHEN 1.0.0 or newer; " "SD:/kaihen/layeredfs/status.txt says why it's off.");
 }
 
 const Host *lib_host(const Library *L) { return &L->hs.list[L->host]; }
@@ -756,7 +755,7 @@ bool lib_compat(Library *L, int idx, bool apply, ProgressFn cb, char *err, size_
     Game *g = &L->games[idx];
     char exefs[256], gdir[160];
     if (!compat_paths(L, g, exefs, sizeof(exefs), gdir, sizeof(gdir))) {
-        snprintf(err, errn, "This entry has no game files of its own on the SD card.");
+        snprintf(err, errn, tr("This entry has no game files of its own on the SD card."));
         return false;
     }
     if (!apply) return compat_run(exefs, gdir, g->title_id, false, &g->compat, cb, err, errn);
@@ -768,7 +767,7 @@ bool lib_compat(Library *L, int idx, bool apply, ProgressFn cb, char *err, size_
     char e2[300] = "";
     if (!mods_code_on(folder, gdir, g->title_id, e2, sizeof(e2))) {
         app_log("ERROR mods: the code mods could not be put back after Nintendo's patches: %s", e2);
-        if (ok) snprintf(err, errn, "The code mods could not be put back: %s", e2);
+        if (ok) snprintf(err, errn, tr("The code mods could not be put back: %s"), e2);
         ok = false;
     }
     return ok;
@@ -778,7 +777,7 @@ bool lib_compat_revert(Library *L, int idx, char *err, size_t errn) {
     Game *g = &L->games[idx];
     char exefs[256], gdir[160];
     if (!compat_paths(L, g, exefs, sizeof(exefs), gdir, sizeof(gdir))) {
-        snprintf(err, errn, "This entry has no game files of its own on the SD card.");
+        snprintf(err, errn, tr("This entry has no game files of its own on the SD card."));
         return false;
     }
     char folder[200];
@@ -789,7 +788,7 @@ bool lib_compat_revert(Library *L, int idx, char *err, size_t errn) {
     char e2[300] = "";
     if (!mods_code_on(folder, gdir, g->title_id, e2, sizeof(e2))) {
         app_log("ERROR mods: the code mods could not be put back: %s", e2);
-        if (ok) snprintf(err, errn, "The code mods could not be put back: %s", e2);
+        if (ok) snprintf(err, errn, tr("The code mods could not be put back: %s"), e2);
         ok = false;
     }
     return ok;
@@ -798,8 +797,8 @@ bool lib_compat_revert(Library *L, int idx, char *err, size_t errn) {
 const char *lib_dlc_blocker(const Library *L, int idx) {
     const Game *g = &L->games[idx];
     char exefs[256], gdir[160];
-    if (!compat_paths(L, g, exefs, sizeof(exefs), gdir, sizeof(gdir))) return "This entry has no game files of its own on the SD card.";
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (!compat_paths(L, g, exefs, sizeof(exefs), gdir, sizeof(gdir))) return tr("This entry has no game files of its own on the SD card.");
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     return NULL;
 }
 
@@ -871,7 +870,7 @@ bool lib_dlc_remove(Library *L, int idx, char *err, size_t errn) {
     Game *g = &L->games[idx];
     char exefs[256], gdir[160];
     if (!compat_paths(L, g, exefs, sizeof(exefs), gdir, sizeof(gdir))) {
-        snprintf(err, errn, "This entry has no game files of its own on the SD card.");
+        snprintf(err, errn, tr("This entry has no game files of its own on the SD card."));
         return false;
     }
     const Host *h = lib_game_host(L, g);
@@ -903,12 +902,12 @@ const char *lib_delete_blocker(const Library *L, int idx) {
     if (g->builtin) return "This is the host game itself, not a game in SeedSwap's library.";
     if (g->unknown) return "SeedSwap doesn't know which game this is, so it won't delete it.";
     if (!plain_id(g->id)) return "This entry's folder has an odd name. Delete it by hand.";
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     const Host *h = holding_host(L, g);
     if (h && h->run == h->id && same_s2_app(g->title_id, h->id))
-        snprintf(why, sizeof(why), "%s is on HOME. Remove it from HOME first.", g->name);
+        snprintf(why, sizeof(why), tr("%s is on HOME. Remove it from HOME first."), g->name);
     else if (h)
-        snprintf(why, sizeof(why), "%s is in %s now. Put another game in %s, or switch %s back to itself, first.",
+        snprintf(why, sizeof(why), tr("%s is in %s now. Put another game in %s, or switch %s back to itself, first."),
                  g->name, h->name, h->name, h->name);
     else
         return NULL;
@@ -942,7 +941,7 @@ bool lib_delete(Library *L, int idx, bool saves, char *err, size_t errn) {
     tree_stats(VFS_SD, gdir, &st);
     bool d = false;
     if (vfs_stat(VFS_SD, gdir, &d, NULL) == 0 && vfs_rmtree(VFS_SD, gdir) != 0) {
-        snprintf(err, errn, "SD:%s couldn't be deleted: %s", gdir, vfs_last_error());
+        snprintf(err, errn, tr("SD:%s couldn't be deleted: %s"), gdir, vfs_last_error());
         app_log("ERROR delete %s: %s", g->id, err);
         return false;
     }
@@ -959,7 +958,7 @@ bool lib_delete(Library *L, int idx, bool saves, char *err, size_t errn) {
     if (stale && !write_state(L, 0)) app_log("ERROR state.ini could not be written: %s", vfs_last_error());
     if (!saves || vfs_stat(VFS_SD, sdir, &d, NULL) != 0) return true;
     if (vfs_rmtree(VFS_SD, sdir) != 0) {
-        snprintf(err, errn, "Its saves in SD:%s couldn't be deleted: %s", sdir, vfs_last_error());
+        snprintf(err, errn, tr("Its saves in SD:%s couldn't be deleted: %s"), sdir, vfs_last_error());
         app_log("ERROR delete %s: %s", g->id, err);
     } else {
         app_log("deleted %s's saves: SD:%s", g->id, sdir);
@@ -1147,7 +1146,7 @@ const char *lib_kaihen_blocker(const Library *L, const KaihenTitle *t) {
     for (int i = 0; i < L->hs.count; i++) {
         const Host *h = &L->hs.list[i];
         if ((h->run & ~0xfffull) != (t->id & ~0xfffull) || !h->overlay_present) continue;
-        snprintf(why, sizeof(why), "%s has a game in it. Switch it back to itself first.", h->name);
+        snprintf(why, sizeof(why), tr("%s has a game in it. Switch it back to itself first."), h->name);
         return why;
     }
     return NULL;
@@ -1168,61 +1167,57 @@ static const char *switch_blocker(const Library *L, int idx, bool moving) {
     static char why[320];
     const Game *g = &L->games[idx];
     const Host *H = lib_host(L);
-    if (!L->host_chosen) return "Choose a host first: press -.";
-    if (g->active) return "This game is already active.";
+    if (!L->host_chosen) return tr("Choose a host first: press -.");
+    if (g->active) return tr("This game is already active.");
     if (!moving && !g->builtin && g->host >= 0) {
-        snprintf(why, sizeof(why), "It's in %s now. Choose that host (-) and switch it to another game first.",
+        snprintf(why, sizeof(why), tr("It's in %s now. Choose that host (-) and switch it to another game first."),
                  L->hs.list[g->host].name);
         return why;
     }
     if (!g->builtin) {
         unsigned hns = (unsigned)(H->run >> 56), gns = (unsigned)(g->title_id >> 56);
         if (H->edition == EDITION_STUCK) {
-            snprintf(why, sizeof(why), "%s starts another version of itself now, so the game in it never runs. Switch "
-                     "%s back to itself first.", H->name, H->name);
+            snprintf(why, sizeof(why), tr("%s starts another version of itself now, so the game in it never runs. Switch " "%s back to itself first."), H->name, H->name);
             return why;
         }
         if (H->edition == EDITION_ASK) {
-            snprintf(why, sizeof(why), "%s has a Switch 2 Edition, and SeedSwap doesn't know yet if that's the version "
-                     "that starts. Hold R while you start it and open SeedSwap from there once.", H->name);
+            snprintf(why, sizeof(why), tr("%s has a Switch 2 Edition, and SeedSwap doesn't know yet if that's the version " "that starts. Hold R while you start it and open SeedSwap from there once."), H->name);
             return why;
         }
         if (!g->title_id && hns != 0x01)
-            return "SeedSwap doesn't know this game's title ID, so it can't go in a Switch 2 host.";
+            return tr("SeedSwap doesn't know this game's title ID, so it can't go in a Switch 2 host.");
         if (g->title_id && gns != hns) {
             if (H->edition == EDITION_S2)
-                snprintf(why, sizeof(why), "%s starts its Switch 2 Edition, so it only runs Switch 2 games.", H->name);
+                snprintf(why, sizeof(why), tr("%s starts its Switch 2 Edition, so it only runs Switch 2 games."), H->name);
             else
-                snprintf(why, sizeof(why), "%s is a Switch %s title, so it only runs Switch %s games.", H->name,
+                snprintf(why, sizeof(why), tr("%s is a Switch %s title, so it only runs Switch %s games."), H->name,
                          hns == 0x01 ? "1" : "2", hns == 0x01 ? "1" : "2");
             return why;
         }
         if (hns == 0x01 && H->edition != EDITION_S1 && lib_is_edition(H->id)) {
-            snprintf(why, sizeof(why), "%s has its Switch 2 Edition installed, which starts instead, so it can't run "
-                     "another game. Choose another host (-).", H->name);
+            snprintf(why, sizeof(why), tr("%s has its Switch 2 Edition installed, which starts instead, so it can't run " "another game. Choose another host (-)."), H->name);
             return why;
         }
     }
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     if (!g->builtin && !H->klfs)
-        return L->hs.klfs_on ? "kaiHEN 20261128 leaves Switch 1 games out. This host needs kaiHEN 1.0.0 or newer."
+        return L->hs.klfs_on ? tr("kaiHEN 20261128 leaves Switch 1 games out. This host needs kaiHEN 1.0.0 or newer.")
                              : lib_klfs_off(L);
     if (!g->builtin && g->parked && !moving && klfs_level() < 3) {
         char romfs[96];
         snprintf(romfs, sizeof(romfs), "%s/%s/romfs.bin", GAMES_DIR, g->id);
         if (klfs_split(romfs))
-            return "On this card the game is stored in parts, which this kaiHEN can't read. It needs a newer kaiHEN "
-                   "or an exFAT card.";
+            return tr("On this card the game is stored in parts, which this kaiHEN can't read. It needs a newer kaiHEN " "or an exFAT card.");
     }
     bool saveless = !moving && !L->play_user_has_save && switch_own(L, idx);
-    if (!L->play_user_set && !saveless) return "Choose who plays first: Saves tab, Y.";
+    if (!L->play_user_set && !saveless) return tr("Choose who plays first: Saves tab, Y.");
     if (lib_active(L) >= 0 && L->games[lib_active(L)].unknown)
-        return "SeedSwap doesn't know the active game. Pick it in the Library and press A to say which game it is.";
-    if (!g->builtin && !g->parked && !moving) return "This game's files are missing from the SD card.";
+        return tr("SeedSwap doesn't know the active game. Pick it in the Library and press A to say which game it is.");
+    if (!g->builtin && !g->parked && !moving) return tr("This game's files are missing from the SD card.");
     if (uid_protected(&L->play_user) && !saveless)
-        return "The play user can't be used. Pick another in Saves (Y).";
+        return tr("The play user can't be used. Pick another in Saves (Y).");
     if (!L->play_user_has_save && !saveless) {
-        snprintf(why, sizeof(why), "Start %s once on the play user first.", H->name);
+        snprintf(why, sizeof(why), tr("Start %s once on the play user first."), H->name);
         return why;
     }
     return NULL;
@@ -1245,10 +1240,10 @@ const char *lib_move_blocker(const Library *L, int idx) {
     static char why[320];
     const Game *g = &L->games[idx];
     if (g->builtin || g->unknown || g->host < 0 || g->host == L->host || g->host >= L->hs.count)
-        return "This game can't be moved.";
+        return tr("This game can't be moved.");
     const Host *from = &L->hs.list[g->host];
     if (!from->user_save) {
-        snprintf(why, sizeof(why), "The play user has no %s save, so its save can't be taken out.", from->name);
+        snprintf(why, sizeof(why), tr("The play user has no %s save, so its save can't be taken out."), from->name);
         return why;
     }
     return switch_blocker(L, idx, true);
@@ -1285,7 +1280,7 @@ bool lib_move(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
     bool ok = b >= 0 && lib_switch(L, b, cb, e1, sizeof(e1));
     if (!ok) {
         lib_set_host(L, to);
-        snprintf(err, errn, "%s couldn't leave %s: %s", name, from_name, e1[0] ? e1 : "its host has no entry of its own.");
+        snprintf(err, errn, tr("%s couldn't leave %s: %s"), name, from_name, e1[0] ? e1 : tr("its host has no entry of its own."));
         app_log("ERROR %s", err);
         return false;
     }
@@ -1294,8 +1289,7 @@ bool lib_move(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
     char e2[300] = "";
     ok = k >= 0 && lib_switch(L, k, cb, e2, sizeof(e2));
     if (!ok) {
-        snprintf(err, errn, "%s left %s but didn't go into %s: %s\n\nIts files and save are kept; switch to it again "
-                 "when that is sorted.", name, from_name, to_name, e2[0] ? e2 : "it's no longer in the library.");
+        snprintf(err, errn, tr("%s left %s but didn't go into %s: %s\n\nIts files and save are kept; switch to it again " "when that is sorted."), name, from_name, to_name, e2[0] ? e2 : "it's no longer in the library.");
         app_log("ERROR %s", err);
         return false;
     }
@@ -1304,18 +1298,18 @@ bool lib_move(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
 }
 
 static void fail(char *err, size_t n, const char *what) {
-    snprintf(err, n, "%s: %s", what, vfs_last_error());
+    snprintf(err, n, tr("%s: %s"), what, vfs_last_error());
     app_log("ERROR %s", err);
 }
 
 static bool backup_save(Library *L, char *out_dir, size_t on, ProgressFn cb, char *err, size_t errn) {
-    if (!L->play_user_set) { snprintf(err, errn, "No play user is chosen (Saves tab, Y)."); return false; }
-    if (uid_protected(&L->play_user)) { snprintf(err, errn, "refused: protected user"); return false; }
+    if (!L->play_user_set) { snprintf(err, errn, tr("No play user is chosen (Saves tab, Y).")); return false; }
+    if (uid_protected(&L->play_user)) { snprintf(err, errn, tr("refused: protected user")); return false; }
     char stamp[24];
     plat_now(stamp, sizeof(stamp), true);
     int a = lib_active(L);
     snprintf(out_dir, on, "%s/%s-%s-%.8s", BACKUPS_DIR, stamp, a >= 0 ? L->games[a].id : "unknown", L->play_user_hex);
-    if (save_mount(&L->play_user, false) != 0) { fail(err, errn, "open the save"); return false; }
+    if (save_mount(&L->play_user, false) != 0) { fail(err, errn, tr("open the save")); return false; }
     TreeStats st = {0};
     tree_stats(VFS_SAVE, "/", &st);
     int64_t done = 0;
@@ -1323,7 +1317,7 @@ static bool backup_save(Library *L, char *out_dir, size_t on, ProgressFn cb, cha
     save_unmount();
     TreeStats chk = {0};
     if (ok) ok = tree_stats(VFS_SD, out_dir, &chk) && chk.files == st.files && chk.bytes == st.bytes;
-    if (!ok) { fail(err, errn, "back up the save"); return false; }
+    if (!ok) { fail(err, errn, tr("back up the save")); return false; }
     app_log("backup %s: %d files, %lld bytes", out_dir, st.files, (long long)st.bytes);
     return true;
 }
@@ -1333,7 +1327,7 @@ static int64_t mib_up(int64_t n) { return (n + 0xFFFFF) & ~(int64_t)0xFFFFF; }
 static bool ensure_save_room(Library *L, const Game *g, const char *src, int64_t *journal, char *err, size_t errn) {
     *journal = 0;
     int64_t blocks = 0, largest = 0, data = 0, jour = 0;
-    if (src && !tree_save_room(VFS_SD, src, &blocks, &largest)) { fail(err, errn, "read the saved slot"); return false; }
+    if (src && !tree_save_room(VFS_SD, src, &blocks, &largest)) { fail(err, errn, tr("read the saved slot")); return false; }
     int64_t need_d = mib_up(blocks + (1 << 20)), need_j = mib_up(largest + (1 << 20));
     if (g && g->save_need > need_d) need_d = mib_up(g->save_need);
     if (g && g->journal_need > need_j) need_j = mib_up(g->journal_need);
@@ -1348,8 +1342,7 @@ static bool ensure_save_room(Library *L, const Game *g, const char *src, int64_t
     int64_t to_d = need_d > data ? need_d : data, to_j = need_j > jour ? need_j : jour;
     if (save_extend(&L->play_user, to_d, to_j) != 0 || save_get_size(&L->play_user, &data, &jour) != 0 ||
         data < to_d || jour < to_j) {
-        snprintf(err, errn, "This game needs a bigger save (%lld + %lld MiB) and the play user's %s save couldn't be "
-                 "made bigger: %s. If the console's storage is full, free some space and try again.",
+        snprintf(err, errn, tr("This game needs a bigger save (%lld + %lld MiB) and the play user's %s save couldn't be " "made bigger: %s. If the console's storage is full, free some space and try again."),
                  (long long)(to_d >> 20), (long long)(to_j >> 20), lib_host(L)->name, vfs_last_error());
         app_log("ERROR %s", err);
         return false;
@@ -1361,26 +1354,26 @@ static bool ensure_save_room(Library *L, const Game *g, const char *src, int64_t
 }
 
 static bool restore_save(Library *L, const Game *g, const char *src, ProgressFn cb, char *err, size_t errn) {
-    if (!L->play_user_set) { snprintf(err, errn, "No play user is chosen (Saves tab, Y)."); return false; }
-    if (uid_protected(&L->play_user)) { snprintf(err, errn, "refused: protected user"); return false; }
+    if (!L->play_user_set) { snprintf(err, errn, tr("No play user is chosen (Saves tab, Y).")); return false; }
+    if (uid_protected(&L->play_user)) { snprintf(err, errn, tr("refused: protected user")); return false; }
     TreeStats want = {0};
-    if (src && !tree_stats(VFS_SD, src, &want)) { fail(err, errn, "read the saved slot"); return false; }
+    if (src && !tree_stats(VFS_SD, src, &want)) { fail(err, errn, tr("read the saved slot")); return false; }
     int64_t journal = 0;
     if (!ensure_save_room(L, g, src, &journal, err, errn)) return false;
-    if (save_mount(&L->play_user, true) != 0) { fail(err, errn, "open the save for writing"); return false; }
+    if (save_mount(&L->play_user, true) != 0) { fail(err, errn, tr("open the save for writing")); return false; }
     int64_t done = 0, budget = journal > (2 << 20) ? journal - (1 << 20) : 0;
     bool ok = clear_dir(VFS_SAVE, "/") && (budget <= 0 || save_commit() == 0) &&
               (!src || copy_tree_commit(VFS_SD, src, VFS_SAVE, "/", want.bytes, &done, cb, budget, save_commit)) &&
               save_commit() == 0;
     save_unmount();
-    if (!ok) { fail(err, errn, "write the save"); return false; }
+    if (!ok) { fail(err, errn, tr("write the save")); return false; }
     TreeStats got = {0};
     if (save_mount(&L->play_user, false) == 0) {
         tree_stats(VFS_SAVE, "/", &got);
         save_unmount();
     }
     if (got.files != want.files || got.bytes != want.bytes) {
-        snprintf(err, errn, "save check failed: %d files/%lld B, expected %d/%lld", got.files, (long long)got.bytes,
+        snprintf(err, errn, tr("save check failed: %d files/%lld B, expected %d/%lld"), got.files, (long long)got.bytes,
                  want.files, (long long)want.bytes);
         app_log("ERROR %s", err);
         return false;
@@ -1400,9 +1393,9 @@ static void prune_backups(Library *L, int keep) {
 
 bool saves_backup_now(Library *L, const char *why, ProgressFn cb, char *err, size_t errn) {
     char dir[256];
-    if (!L->play_user_set) { snprintf(err, errn, "No play user is chosen (Saves tab, Y)."); return false; }
-    if (uid_protected(&L->play_user)) { snprintf(err, errn, "refused: protected user"); return false; }
-    if (!L->play_user_has_save) { snprintf(err, errn, "The play user has no %s save.", lib_host(L)->name); return false; }
+    if (!L->play_user_set) { snprintf(err, errn, tr("No play user is chosen (Saves tab, Y).")); return false; }
+    if (uid_protected(&L->play_user)) { snprintf(err, errn, tr("refused: protected user")); return false; }
+    if (!L->play_user_has_save) { snprintf(err, errn, tr("The play user has no %s save."), lib_host(L)->name); return false; }
     bool ok = backup_save(L, dir, sizeof(dir), cb, err, errn);
     if (ok) app_log("backup (%s) done", why);
     prune_backups(L, 30);
@@ -1471,7 +1464,7 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
     if (self && !to->builtin && to->compat.state == COMPAT_ST_APPLIED) {
         char e2[300];
         if (!lib_compat_revert(L, idx, e2, sizeof(e2))) {
-            snprintf(err, errn, "SeedSwap's copy of Nintendo's patches couldn't be taken off this game: %s", e2);
+            snprintf(err, errn, tr("SeedSwap's copy of Nintendo's patches couldn't be taken off this game: %s"), e2);
             app_log("ERROR %s", err);
             return false;
         }
@@ -1489,8 +1482,7 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
             app_log("host patch check: %s", e2);
             snprintf(L->switch_note, sizeof(L->switch_note), "%s", e2);
         } else if (changes) {
-            snprintf(err, errn, "%s has Nintendo patches of its own that would change this game's code. Use another host "
-                     "for it.", H->name);
+            snprintf(err, errn, tr("%s has Nintendo patches of its own that would change this game's code. Use another host " "for it."), H->name);
             app_log("ERROR %s", err);
             return false;
         }
@@ -1513,9 +1505,9 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
         int64_t done = 0;
         TreeStats st = {0};
         tree_stats(VFS_SD, backup, &st);
-        if (!copy_tree(VFS_SD, backup, VFS_SD, tmp, st.bytes, &done, cb)) { fail(err, errn, "keep the outgoing save"); return false; }
+        if (!copy_tree(VFS_SD, backup, VFS_SD, tmp, st.bytes, &done, cb)) { fail(err, errn, tr("keep the outgoing save")); return false; }
         vfs_rmtree(VFS_SD, slot_from);
-        if (vfs_rename(VFS_SD, tmp, slot_from) != 0) { fail(err, errn, "store the outgoing save"); return false; }
+        if (vfs_rename(VFS_SD, tmp, slot_from) != 0) { fail(err, errn, tr("store the outgoing save")); return false; }
     }
     slot_path(L, save_id(L, to, H), slot_to, sizeof(slot_to));
     bool dir = false;
@@ -1551,7 +1543,7 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
             ok = vfs_rename(VFS_SD, a, b) == 0;
         }
     }
-    if (!ok) { fail(err, errn, "move the game files (journal kept)"); return false; }
+    if (!ok) { fail(err, errn, tr("move the game files (journal kept)")); return false; }
     snprintf(H->active_id, sizeof(H->active_id), "%s", to->id);
     write_state(L, 0);
     vfs_delete(VFS_SD, JOURNAL_INI);
@@ -1607,7 +1599,7 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
 bool lib_adopt_unknown(Library *L, int idx, char *err, size_t errn) {
     Game *g = &L->games[idx];
     if (!g->unknown || g->host < 0 || g->host >= L->hs.count) {
-        snprintf(err, errn, "SeedSwap knows this game already.");
+        snprintf(err, errn, tr("SeedSwap knows this game already."));
         return false;
     }
     Host *h = &L->hs.list[g->host];
@@ -1625,7 +1617,7 @@ bool lib_adopt_unknown(Library *L, int idx, char *err, size_t errn) {
         if (vfs_stat(VFS_SD, gdir, NULL, NULL) == 0) id[0] = 0;
     }
     if (!id[0]) {
-        snprintf(err, errn, "The library has no free name for it.");
+        snprintf(err, errn, tr("The library has no free name for it."));
         return false;
     }
     plat_now(when, sizeof(when), false);
@@ -1642,7 +1634,7 @@ bool lib_adopt_unknown(Library *L, int idx, char *err, size_t errn) {
              h->name, when, h->name);
     snprintf(p, sizeof(p), "%s/game.ini", gdir);
     if (!mkdirs(VFS_SD, gdir) || !write_text(VFS_SD, p, ini)) {
-        snprintf(err, errn, "%s could not be written: %s", p, vfs_last_error());
+        snprintf(err, errn, tr("%s could not be written: %s"), p, vfs_last_error());
         return false;
     }
     char was[24];
@@ -1650,7 +1642,7 @@ bool lib_adopt_unknown(Library *L, int idx, char *err, size_t errn) {
     snprintf(h->active_id, sizeof(h->active_id), "%s", id);
     if (!write_state(L, 0)) {
         snprintf(h->active_id, sizeof(h->active_id), "%s", was);
-        snprintf(err, errn, "state.ini could not be written: %s", vfs_last_error());
+        snprintf(err, errn, tr("state.ini could not be written: %s"), vfs_last_error());
         return false;
     }
     app_log("host %s: the game in %s added to the library as %s (program %016llx)", h->hex, h->dir, id,
@@ -1667,17 +1659,17 @@ uint64_t lib_unknown_program(const Library *L, int idx) {
 bool lib_link_unknown(Library *L, int idx, int gi, char *err, size_t errn) {
     Game *g = &L->games[idx];
     if (!g->unknown || g->host < 0 || g->host >= L->hs.count) {
-        snprintf(err, errn, "SeedSwap knows this game already.");
+        snprintf(err, errn, tr("SeedSwap knows this game already."));
         return false;
     }
     if (gi < 0 || gi >= L->count || gi == idx || L->games[gi].builtin || L->games[gi].unknown) {
-        snprintf(err, errn, "Pick a game in the library.");
+        snprintf(err, errn, tr("Pick a game in the library."));
         return false;
     }
     Game *x = &L->games[gi];
     Host *h = &L->hs.list[g->host];
     if (x->host >= 0) {
-        snprintf(err, errn, "%s is the game in %s now.", x->name,
+        snprintf(err, errn, tr("%s is the game in %s now."), x->name,
                  x->host < L->hs.count ? L->hs.list[x->host].name : "another host");
         return false;
     }
@@ -1688,7 +1680,7 @@ bool lib_link_unknown(Library *L, int idx, int gi, char *err, size_t errn) {
         plat_now(stamp, sizeof(stamp), true);
         snprintf(bdir, sizeof(bdir), "%s/%s-%s-%.8s", BACKUPS_DIR, stamp, x->id, L->play_user_hex);
         if (!mkdirs(VFS_SD, BACKUPS_DIR) || vfs_rename(VFS_SD, p, bdir) != 0) {
-            snprintf(err, errn, "%s's save in the library couldn't be kept as a backup: %s", x->name, vfs_last_error());
+            snprintf(err, errn, tr("%s's save in the library couldn't be kept as a backup: %s"), x->name, vfs_last_error());
             return false;
         }
         app_log("%s: its save in the library kept as backup %s", x->id, bdir);
@@ -1697,7 +1689,7 @@ bool lib_link_unknown(Library *L, int idx, int gi, char *err, size_t errn) {
     for (int k = 0; x->parked && k < 2; k++) {
         snprintf(p, sizeof(p), "%s/%s/%s", GAMES_DIR, x->id, FILES[k]);
         if (vfs_stat(VFS_SD, p, &dir, NULL) == 0 && (dir ? vfs_rmtree(VFS_SD, p) : vfs_delete(VFS_SD, p)) != 0) {
-            snprintf(err, errn, "SD:%s couldn't be deleted: %s", p, vfs_last_error());
+            snprintf(err, errn, tr("SD:%s couldn't be deleted: %s"), p, vfs_last_error());
             app_log("ERROR link %s: %s", x->id, err);
             return false;
         }
@@ -1710,7 +1702,7 @@ bool lib_link_unknown(Library *L, int idx, int gi, char *err, size_t errn) {
     snprintf(h->active_id, sizeof(h->active_id), "%s", id);
     if (!write_state(L, 0)) {
         snprintf(h->active_id, sizeof(h->active_id), "%s", was);
-        snprintf(err, errn, "state.ini could not be written: %s", vfs_last_error());
+        snprintf(err, errn, tr("state.ini could not be written: %s"), vfs_last_error());
         return false;
     }
     record_sizes(x, h->overlay_romfs, h->overlay_exefs);
@@ -1807,16 +1799,16 @@ int lib_host_candidates(const Library *L, AppEntry **out) {
 bool lib_host_add(Library *L, uint64_t id, const char *name, char *err, size_t errn) {
     char hex[17], path[96];
     if (hosts_find(&L->hs, id) >= 0) {
-        snprintf(err, errn, "That game is a host already.");
+        snprintf(err, errn, tr("That game is a host already."));
         return false;
     }
     if (!klfs_covers(id)) {
-        snprintf(err, errn, "Only an installed game can be a host.");
+        snprintf(err, errn, tr("Only an installed game can be a host."));
         return false;
     }
     if (!L->hs.ini && (L->hs.list[0].user_save || L->hs.list[0].overlay_present)) klfs_hosts_add(SEEDSOW_TITLE);
     if (!klfs_hosts_add(id)) {
-        snprintf(err, errn, "The host could not be added to %s.", KLFS_HOSTS_INI);
+        snprintf(err, errn, tr("The host could not be added to %s."), KLFS_HOSTS_INI);
         return false;
     }
     hosts_hex(id, hex);
@@ -1842,11 +1834,11 @@ bool lib_host_remove(Library *L, uint64_t id, char *err, size_t errn) {
     int i = hosts_find(&L->hs, id);
     if (i < 0) return true;
     if (L->hs.list[i].overlay_present) {
-        snprintf(err, errn, "A game is in %s. Switch that host back to itself first.", L->hs.list[i].name);
+        snprintf(err, errn, tr("A game is in %s. Switch that host back to itself first."), L->hs.list[i].name);
         return false;
     }
     if (!klfs_hosts_remove(id)) {
-        snprintf(err, errn, "The host could not be taken off %s.", KLFS_HOSTS_INI);
+        snprintf(err, errn, tr("The host could not be taken off %s."), KLFS_HOSTS_INI);
         return false;
     }
     app_log("host removed: %s (%s)", L->hs.list[i].hex, L->hs.list[i].name);
@@ -1858,7 +1850,7 @@ bool lib_host_remove(Library *L, uint64_t id, char *err, size_t errn) {
 
 const char *lib_host_forget_blocker(const Library *L, int host) {
     const Host *h = &L->hs.list[host];
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     if (home_is_ours(h->id)) return "SeedSwap put this game on HOME. Remove it on the HOME page instead.";
     if (h->overlay_present) return "A game is in this host. Switch the host back to itself first.";
     if (!L->hs.ini) return "SeedSwap always keeps one host. Add another one first.";
@@ -1874,7 +1866,7 @@ bool lib_host_forget(Library *L, int host, char *err, size_t errn) {
     }
     if (!lib_host_remove(L, id, err, errn)) return false;
     if (L->hs.ini && hosts_find(&L->hs, id) >= 0) {
-        snprintf(err, errn, "Another list on the SD card still names this host.");
+        snprintf(err, errn, tr("Another list on the SD card still names this host."));
         return false;
     }
     uint64_t ids[2] = {id, run};
@@ -1884,7 +1876,7 @@ bool lib_host_forget(Library *L, int host, char *err, size_t errn) {
         snprintf(dir, sizeof(dir), "%s/%016llx", HOSTS_DIR, (unsigned long long)ids[i]);
         if (vfs_stat(VFS_SD, dir, &d, NULL) != 0) continue;
         if (vfs_rmtree(VFS_SD, dir) != 0) {
-            snprintf(err, errn, "It's no longer a host, but SD:%s couldn't be deleted: %s", dir, vfs_last_error());
+            snprintf(err, errn, tr("It's no longer a host, but SD:%s couldn't be deleted: %s"), dir, vfs_last_error());
             app_log("ERROR host %016llx: %s", (unsigned long long)id, err);
             return false;
         }

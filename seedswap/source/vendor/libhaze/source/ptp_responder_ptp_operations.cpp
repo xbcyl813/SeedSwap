@@ -24,6 +24,9 @@ namespace haze {
     Result PtpResponder::GetDeviceInfo(PtpDataParser &dp) {
         PtpDataBuilder db(m_buffers->usb_bulk_write_buffer, std::addressof(m_usb_server));
 
+        /* PTP strings are UTF-16LE; convert the UTF-8 device description first. */
+        std::unique_ptr<char16_t[]> device_description_utf16(UTF8toUTF16(GetDeviceDescription()));
+
         /* Write the device info data. */
         R_TRY(db.WriteVariableLengthData(m_request_header, [&] () {
             R_TRY(db.Add(MtpStandardVersion));
@@ -38,7 +41,11 @@ namespace haze {
             R_TRY(db.AddArray(SupportedPlaybackFormats, util::size(SupportedPlaybackFormats)));
             R_TRY(db.AddString(MtpDeviceManufacturer));
             R_TRY(db.AddString(MtpDeviceModel));
-            R_TRY(db.AddString(GetDeviceDescription()));
+            if (device_description_utf16) {
+                R_TRY(db.AddString(device_description_utf16.get()));
+            } else {
+                R_TRY(db.AddString(GetDeviceDescription()));
+            }
             R_TRY(db.AddString(GetSerialNumber()));
 
             R_SUCCEED();
@@ -143,6 +150,9 @@ namespace haze {
             storage_info.access_capability = PtpAccessCapability_ReadOnly;
         }
 
+        /* PTP strings are UTF-16LE; convert the UTF-8 storage description first. */
+        std::unique_ptr<char16_t[]> description_utf16(UTF8toUTF16(storage_info.storage_description));
+
         /* Write the storage info data. */
         R_TRY(db.WriteVariableLengthData(m_request_header, [&] () {
             R_TRY(db.Add(storage_info.storage_type));
@@ -151,7 +161,11 @@ namespace haze {
             R_TRY(db.Add(storage_info.max_capacity));
             R_TRY(db.Add(storage_info.free_space_in_bytes));
             R_TRY(db.Add(storage_info.free_space_in_images));
-            R_TRY(db.AddString(storage_info.storage_description));
+            if (description_utf16) {
+                R_TRY(db.AddString(description_utf16.get()));
+            } else {
+                R_TRY(db.AddString(storage_info.storage_description));
+            }
             R_TRY(db.AddString(storage_info.volume_label));
 
             R_SUCCEED();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "ui.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,7 +47,7 @@ static const Color SEL_RING[] = {HEX(0x3ddc97), HEX(0x40d9c6), HEX(0x4cc3ff), HE
 #define SEL_RING_N ((int)(sizeof(SEL_RING) / sizeof(*SEL_RING)))
 
 enum { TAB_LIBRARY, TAB_CONVERT, TAB_HOME, TAB_SAVES, TAB_MODS, TAB_MTP, TAB_LOG, TAB_COUNT };
-static const char *TAB_NAMES[TAB_COUNT] = {"Library", "Convert", "HOME", "Saves", "Mods", "USB", "Log"};
+static const char *TAB_NAMES[TAB_COUNT];
 typedef enum { DLG_NONE, DLG_CONFIRM, DLG_MESSAGE, DLG_PROGRESS, DLG_CHOOSE, DLG_USERS, DLG_HOSTS, DLG_SIGNATURES, DLG_HOMESTYLE,
                DLG_ICONS, DLG_HOME_PICK, DLG_HOME_ACTION, DLG_LINK, DLG_DLC_PICK, DLG_UPDATE, DLG_APP_PICK } DlgKind;
 #define APP_PICK_MAX 16
@@ -291,11 +292,11 @@ static void conv_queue_summary(void) {
     char failures[sizeof(U.conv_failures)], successes[sizeof(U.conv_successes)];
     bool had_failures = conv_queue_finish(failures, sizeof(failures), successes, sizeof(successes));
     if (successes[0] && had_failures)
-        message(C_WARN, "Some games converted", "Converted:\n%s\n\nSome games not converted:\n%s", successes, failures);
+        message(C_WARN, tr("Some games converted"), tr("Converted:\n%s\n\nSome games not converted:\n%s"), successes, failures);
     else if (had_failures)
-        message(C_WARN, "Some games not converted", "%s", failures);
+        message(C_WARN, tr("Some games not converted"), "%s", failures);
     else if (successes[0])
-        message(C_ACCENT, "Converted", "%s", successes);
+        message(C_ACCENT, tr("Converted"), "%s", successes);
 }
 
 static int hs_rows(void) { return U.hs_icon_only ? 3 : 4; }
@@ -404,13 +405,13 @@ static void game_icon(const Game *g, Rect r, bool big) {
 }
 
 static void status_style(const Game *g, const char **label, Color *c) {
-    if (g->builtin) { *label = "Host game"; *c = C_GOOD; return; }
-    if (g->unknown) { *label = "Unrecognised"; *c = C_WARN; return; }
+    if (g->builtin) { *label = tr("Host game"); *c = C_GOOD; return; }
+    if (g->unknown) { *label = tr("Unrecognised"); *c = C_WARN; return; }
     const char *s = g->status;
     if (!strcmp(s, "plays")) { *label = "Plays"; *c = C_GOOD; }
     else if (!strcmp(s, "partial")) { *label = "Partly works"; *c = C_WARN; }
     else if (!strcmp(s, "crashes") || !strcmp(s, "broken")) { *label = "Does not work"; *c = C_BAD; }
-    else { *label = "Not tested yet"; *c = C_INFO; }
+    else { *label = tr("Not tested yet"); *c = C_INFO; }
 }
 
 static void ensure_visible(int tab, int count, int per_page) {
@@ -488,20 +489,20 @@ static void compat_text(const Game *g, char *out, size_t n, Color *c) {
     const CompatInfo *ci = &g->compat;
     switch (ci->state) {
     case COMPAT_ST_APPLIED:
-        snprintf(out, n, "%d applied (system %s)", ci->changes, ci->version);
+        snprintf(out, n, tr("%d applied (system %s)"), ci->changes, ci->version);
         *c = C_GOOD;
         break;
-    case COMPAT_ST_NONE: snprintf(out, n, "None needed"); *c = C_TEXT; break;
+    case COMPAT_ST_NONE: snprintf(out, n, tr("None needed")); *c = C_TEXT; break;
     case COMPAT_ST_PENDING:
-        snprintf(out, n, "%d not applied yet: press X", ci->changes);
+        snprintf(out, n, tr("%d not applied yet: press X"), ci->changes);
         *c = C_WARN;
         break;
-    case COMPAT_ST_NO_PATCHER: snprintf(out, n, "Patcher not copied yet: press X"); *c = C_WARN; break;
+    case COMPAT_ST_NO_PATCHER: snprintf(out, n, tr("Patcher not copied yet: press X")); *c = C_WARN; break;
     case COMPAT_ST_FAILED:
         if (!strncmp(ci->note, "You stopped", 11)) { snprintf(out, n, "Stopped: press X to run again"); *c = C_WARN; }
-        else { snprintf(out, n, "Failed: %s", ci->note); *c = C_BAD; }
+        else { snprintf(out, n, tr("Failed: %s"), ci->note); *c = C_BAD; }
         break;
-    default: snprintf(out, n, "Not checked yet: press X"); *c = C_DIM; break;
+    default: snprintf(out, n, tr("Not checked yet: press X")); *c = C_DIM; break;
     }
 }
 
@@ -595,7 +596,7 @@ static void dlc_needs_text(const HomeDlcInfo *in, char *out, size_t n) {
     out[0] = 0;
     if (in->left_out)
         snprintf(out, n, "%s DLC needs version %u or later of the game. Add the game to HOME again with its update first.",
-                 in->left_out == 1 ? "One" : "Some", in->needs);
+                 in->left_out == 1 ? tr("One") : tr("Some"), in->needs);
 }
 
 static void home_icons_load(void);
@@ -673,6 +674,13 @@ static void start_pick(void) {
 
 void ui_init(void) {
     memset(&U, 0, sizeof(U));
+    TAB_NAMES[TAB_LIBRARY] = tr("Library");
+    TAB_NAMES[TAB_CONVERT] = tr("Convert");
+    TAB_NAMES[TAB_HOME] = "HOME";
+    TAB_NAMES[TAB_SAVES] = tr("Saves");
+    TAB_NAMES[TAB_MODS] = tr("Mods");
+    TAB_NAMES[TAB_MTP] = "USB";
+    TAB_NAMES[TAB_LOG] = tr("Log");
     reload();
     U.auto_compat = true;
     char names[400];
@@ -685,11 +693,11 @@ void ui_init(void) {
     reload();
     U.start_pick = true;
     if (dropped == 1)
-        message(C_ACCENT, "Host removed", "%s is no longer on the console, so it's off the host list.%s", names,
-                signature ? " Add to HOME can still use its signature." : "");
+        message(C_ACCENT, tr("Host removed"), tr("%s is no longer on the console, so it's off the host list.%s"), names,
+                signature ? tr(" Add to HOME can still use its signature.") : "");
     else
-        message(C_ACCENT, "Hosts removed", "These are no longer on the console, so they're off the host list: %s.%s", names,
-                signature ? "\n\nAdd to HOME can still use their signatures." : "");
+        message(C_ACCENT, tr("Hosts removed"), tr("These are no longer on the console, so they're off the host list: %s.%s"), names,
+                signature ? tr("\n\nAdd to HOME can still use their signatures.") : "");
 }
 
 static void home_icons_free(void) {
@@ -731,40 +739,40 @@ static int user_pitch(void) { return U.user_count > 5 ? 50 : 58; }
 static void host_line(int i, char *out, size_t n) {
     const Library *L = &U.lib;
     const Host *h = &L->hs.list[i];
-    const char *game = "Itself";
+    const char *game = tr("Itself");
     for (int k = 0; k < L->count; k++)
         if (!L->games[k].builtin && L->games[k].host == i) game = L->games[k].name;
-    const char *edition = h->edition == EDITION_S2      ? "  \xe2\x80\xa2  Switch 2 Edition"
-                          : h->edition == EDITION_ASK   ? "  \xe2\x80\xa2  open SeedSwap from it once"
-                          : h->edition == EDITION_STUCK ? "  \xe2\x80\xa2  this game never runs"
+    const char *edition = h->edition == EDITION_S2      ? tr("  \xe2\x80\xa2  Switch 2 Edition")
+                          : h->edition == EDITION_ASK   ? tr("  \xe2\x80\xa2  open SeedSwap from it once")
+                          : h->edition == EDITION_STUCK ? tr("  \xe2\x80\xa2  this game never runs")
                                                         : "";
-    snprintf(out, n, "%s%s%s%s%s", game, lib_host_gone(h->id) ? "  \xe2\x80\xa2  not on the console" : "", edition,
-             !h->klfs ? (L->hs.klfs_on ? "  \xe2\x80\xa2  needs a newer kaiHEN" : "  \xe2\x80\xa2  needs kaiHEN's LayeredFS") : "",
-             L->play_user_set && !h->user_save ? "  \xe2\x80\xa2  no save for the play user yet" : "");
+    snprintf(out, n, "%s%s%s%s%s", game, lib_host_gone(h->id) ? tr("  \xe2\x80\xa2  not on the console") : "", edition,
+             !h->klfs ? (L->hs.klfs_on ? tr("  \xe2\x80\xa2  needs a newer kaiHEN") : tr("  \xe2\x80\xa2  needs kaiHEN's LayeredFS")) : "",
+             L->play_user_set && !h->user_save ? tr("  \xe2\x80\xa2  no save for the play user yet") : "");
 }
 
 static int sig_row(int i) { return i + (i < U.sig_s1 ? 1 : 2); }
 
 static void sig_header(Rect row, bool s2) {
     int n = s2 ? U.sig_count - U.sig_s1 : U.sig_s1;
-    gfx_text(FONT_BODY_BOLD, row.x, row.y + 4, C_ACCENT, s2 ? "Switch 2" : "Switch 1");
+    gfx_text(FONT_BODY_BOLD, row.x, row.y + 4, C_ACCENT, s2 ? "Switch 2" : tr("Switch 1"));
     gfx_text_ellipsis(FONT_SMALL, row.x, row.y + 28, row.w, C_DIM,
-                      n ? (s2 ? "These can sign Switch 2 games." : "These can sign Switch 1 games.")
-                      : "None yet. SeedSwap reads them from your installed games when it needs one.");
+                      n ? (s2 ? tr("These can sign Switch 2 games.") : tr("These can sign Switch 1 games."))
+                      : tr("None yet. SeedSwap reads them from your installed games when it needs one."));
 }
 
 static void sig_card(Rect row, int i) {
-    static const char *const FROM[] = {"From an installed game", "From a dump", "From a game on HOME"};
-    static const char *const COVERS[] = {"Only itself", "Under its ID", "Some games", "Most games"};
+    const char *const FROM[] = {tr("From an installed game"), tr("From a dump"), tr("From a game on HOME")};
+    const char *const COVERS[] = {tr("Only itself"), tr("Under its ID"), tr("Some games"), tr("Most games")};
     const Signature *s = &U.sigs[i];
     Color c = s->covers == COVERS_MOST ? C_ACCENT : s->covers == COVERS_ITSELF ? C_FAINT : C_TEXT;
-    int tw = gfx_text_width(FONT_SMALL, COVERS[s->covers]) + 22, pw = s->picked ? gfx_text_width(FONT_SMALL, "Picked") + 30 : 0;
+    int tw = gfx_text_width(FONT_SMALL, COVERS[s->covers]) + 22, pw = s->picked ? gfx_text_width(FONT_SMALL, tr("Picked")) + 30 : 0;
     char sub[160];
     card_row(row, i == U.sig_sel, false);
     gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - tw - pw - 40, C_TEXT, s->name);
-    snprintf(sub, sizeof(sub), "%s%s%s", s->covers == COVERS_MOST ? "Recommended  \xe2\x80\xa2  " : "", FROM[s->from], s->host[0] ? "  \xe2\x80\xa2  used by a host" : "");
+    snprintf(sub, sizeof(sub), "%s%s%s", s->covers == COVERS_MOST ? tr("Recommended  \xe2\x80\xa2  ") : "", FROM[s->from], s->host[0] ? tr("  \xe2\x80\xa2  used by a host") : "");
     gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - tw - pw - 40, C_DIM, sub);
-    if (pw) pill(row.x + row.w - tw - pw - 12, row.y + 12, "Picked", tint(C_GOOD, 40), C_GOOD);
+    if (pw) pill(row.x + row.w - tw - pw - 12, row.y + 12, tr("Picked"), tint(C_GOOD, 40), C_GOOD);
     pill(row.x + row.w - tw - 12, row.y + 12, COVERS[s->covers], tint(c, 40), c);
 }
 
@@ -781,7 +789,7 @@ static int home_choice(HomeWhere w, Rect r, bool draw) {
         if (ok) gfx_round_outline(r, 14, 2, tint(C_ACCENT, 120));
         int bw = button_glyph(r.x + 18, y, w == HOME_SD ? "X" : "A", ok ? C_TEXT : C_FAINT, C_DARK);
         gfx_text(FONT_BODY_BOLD, r.x + 18 + bw + 12, y + (30 - gfx_line_height(FONT_BODY_BOLD)) / 2,
-                 ok ? C_ACCENT : C_FAINT, w == HOME_SD ? "SD card" : "System memory");
+                 ok ? C_ACCENT : C_FAINT, w == HOME_SD ? tr("SD card") : tr("System memory"));
         if (ok && U.home_free[w][0])
             gfx_text(FONT_SMALL, r.x + r.w - 18 - gfx_text_width(FONT_SMALL, U.home_free[w]), y + (30 - lh) / 2, C_DIM,
                      U.home_free[w]);
@@ -796,7 +804,7 @@ static int home_add_body(int x, int y, int w, bool draw) {
     if (draw) gfx_text_wrap(FONT_SMALL, x, y, w, 0, C_DIM, U.dlg_body);
     y += text_h(FONT_SMALL, w, U.dlg_body) + 14;
     if (U.home_ours) {
-        const char *again = "SeedSwap added it before. Adding it again replaces that.";
+        const char *again = tr("SeedSwap added it before. Adding it again replaces that.");
         if (draw) gfx_text_wrap(FONT_SMALL, x, y, w, 0, C_WARN, again);
         y += text_h(FONT_SMALL, w, again) + 14;
     }
@@ -811,10 +819,10 @@ static int home_add_body(int x, int y, int w, bool draw) {
     if (draw) {
         int lh = gfx_line_height(FONT_BODY);
         bool on = U.home_remove_prompt;
-        const char *state = on ? "On" : "Off";
+        const char *state = on ? tr("On") : tr("Off");
         int bw = button_glyph(x + 18, y + 12, "Y", C_TEXT, C_DARK), pw = gfx_text_width(FONT_SMALL, state) + 22;
-        gfx_text(FONT_BODY, x + 18 + bw + 12, y, C_TEXT, "Hide its update notice");
-        gfx_text(FONT_SMALL, x + 18 + bw + 12, y + lh, C_DIM, "Turn it on when this isn't the newest update.");
+        gfx_text(FONT_BODY, x + 18 + bw + 12, y, C_TEXT, tr("Hide its update notice"));
+        gfx_text(FONT_SMALL, x + 18 + bw + 12, y + lh, C_DIM, tr("Turn it on when this isn't the newest update."));
         pill(x + w - 18 - pw, y + 13, state, tint(on ? C_ACCENT : C_FAINT, 40), on ? C_ACCENT : C_DIM);
     }
     return y + 54 - top;
@@ -864,13 +872,13 @@ static void draw_dialog(void) {
             gfx_text(FONT_BODY_BOLD, bar.x + bar.w - gfx_text_width(FONT_BODY_BOLD, pct), y + 34, C_TEXT, pct);
         }
         gfx_text_ellipsis(FONT_SMALL, bar.x, y + 38, bar.w - 90, C_DIM, U.prog_text);
-        gfx_text(FONT_SMALL, bar.x, y + 70, C_FAINT, "Don't turn off the console or close SeedSwap.");
+        gfx_text(FONT_SMALL, bar.x, y + 70, C_FAINT, tr("Don't turn off the console or close SeedSwap."));
         return;
     }
     int by = r.y + h - pad - 30, bx = r.x + w - pad;
     gfx_fill((Rect){r.x + pad, by - 16, w - pad * 2, 1}, C_LINE);
     if (U.dlg == DLG_CHOOSE) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "This dump holds several games. Pick one.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("This dump holds several games. Pick one."));
         for (int i = 0; i < U.plan.count; i++) {
             const ConvertProgram *p = &U.plan.programs[i];
             Rect row = {r.x + pad, y + 32 + 58 * i, w - pad * 2, 52};
@@ -881,14 +889,14 @@ static void draw_dialog(void) {
                      p->note[0] ? "  \xe2\x80\xa2  " : "", p->note);
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_DIM, sub);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_APP_PICK) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "This dump holds several games. Pick one, or all of them.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("This dump holds several games. Pick one, or all of them."));
         int rows = U.app_pick_n + 1 < HOST_ROWS ? U.app_pick_n + 1 : HOST_ROWS;
         for (int k = 0; k < rows && U.app_top + k < U.app_pick_n + 1; k++) {
             int i = U.app_top + k;
@@ -901,30 +909,30 @@ static void draw_dialog(void) {
                 for (int q = 0; q < U.app_pick_n; q++) have += home_added_title(U.app_rows[q].title_id);
                 if (U.app_pick_ctx != APP_PICK_HOME) have = 0;
                 added = have == U.app_pick_n;
-                snprintf(title, sizeof(title), "All games (%d)", U.app_pick_n);
+                snprintf(title, sizeof(title), tr("All games (%d)"), U.app_pick_n);
                 if (U.app_pick_total > U.app_pick_n)
-                    snprintf(sub, sizeof(sub), "First %d of %d games in this dump", U.app_pick_n, U.app_pick_total);
+                    snprintf(sub, sizeof(sub), tr("First %d of %d games in this dump"), U.app_pick_n, U.app_pick_total);
                 else if (added)
-                    snprintf(sub, sizeof(sub), "All %d games already on HOME", U.app_pick_n);
+                    snprintf(sub, sizeof(sub), tr("All %d games already on HOME"), U.app_pick_n);
                 else if (have)
-                    snprintf(sub, sizeof(sub), "%d already on HOME. Adds the other %d.", have, U.app_pick_n - have);
+                    snprintf(sub, sizeof(sub), tr("%d already on HOME. Adds the other %d."), have, U.app_pick_n - have);
                 else
-                    snprintf(sub, sizeof(sub), "Each one is added separately");
+                    snprintf(sub, sizeof(sub), tr("Each one is added separately"));
             } else {
                 const AppPickRow *a = &U.app_rows[i - 1];
                 added = U.app_pick_ctx == APP_PICK_HOME && home_added_title(a->title_id);
-                snprintf(title, sizeof(title), "%s", a->name[0] ? a->name : "Game");
+                snprintf(title, sizeof(title), "%s", a->name[0] ? a->name : tr("Game"));
                 snprintf(sub, sizeof(sub), "%016llX  v%u%s%s", (unsigned long long)a->title_id, a->version,
-                         a->programs > 1 ? "  \xe2\x80\xa2  several programs" : "",
-                         added ? "  \xe2\x80\xa2  Already on HOME" : "");
+                         a->programs > 1 ? tr("  \xe2\x80\xa2  several programs") : "",
+                         added ? tr("  \xe2\x80\xa2  Already on HOME") : "");
             }
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 32, added ? C_FAINT : C_TEXT, title);
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, added ? C_FAINT : C_DIM, sub);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_HOMESTYLE) {
@@ -932,25 +940,25 @@ static void draw_dialog(void) {
         char title[4][200], sub[4][220];
         bool only = U.hs_icon_only, dump_icon = only || U.hs_has_dump_icon;
         snprintf(title[0], sizeof(title[0]), "%s",
-                 only || U.hs_name_typed ? "Download the icon" : "Download the name and icon");
-        snprintf(sub[0], sizeof(sub[0]), only ? "From Nintendo's US store page"
-                 : U.hs_name_typed ? "Icon and languages from Nintendo's US store page"
-                 : "Name from switchbrew.org; icon and languages from Nintendo's store");
-        snprintf(title[1], sizeof(title[1]), "Name: %s", U.hs_name[0] ? U.hs_name : U.hs_dump_name);
+                 only || U.hs_name_typed ? tr("Download the icon") : tr("Download the name and icon"));
+        snprintf(sub[0], sizeof(sub[0]), only ? tr("From Nintendo's US store page")
+                 : U.hs_name_typed ? tr("Icon and languages from Nintendo's US store page")
+                 : tr("Name from switchbrew.org; icon and languages from Nintendo's store"));
+        snprintf(title[1], sizeof(title[1]), tr("Name: %s"), U.hs_name[0] ? U.hs_name : U.hs_dump_name);
         bool s2e_replace = !U.hs_name_typed && U.hs_name[0] && (U.hs_id >> 56) == 0x04 &&
                            strstr(U.hs_name, "Switch 2") && !strstr(U.hs_dump_name, "Switch 2");
-        snprintf(sub[1], sizeof(sub[1]), "%s", U.hs_name_typed ? "Typed in, for every language"
-                 : s2e_replace ? "Downloaded, replaces the Switch 1 name"
-                 : U.hs_name[0] ? "Downloaded, for languages the dump has no name in"
-                 : "From the dump. A: type a name");
-        snprintf(title[2], sizeof(title[2]), "Icon: %s", U.hs_icon ? U.hs_icon_from
-                 : U.hs_app ? "The one it was added with" : dump_icon ? "The dump's own" : "The dump's, else SeedSwap's");
-        snprintf(sub[2], sizeof(sub[2]), "A: a picture from SD:%s/" TITLEINFO_ICON_DIR_NAME, SS_ROOT);
-        snprintf(title[3], sizeof(title[3]), "Continue");
+        snprintf(sub[1], sizeof(sub[1]), "%s", U.hs_name_typed ? tr("Typed in, for every language")
+                 : s2e_replace ? tr("Downloaded, replaces the Switch 1 name")
+                 : U.hs_name[0] ? tr("Downloaded, for languages the dump has no name in")
+                 : tr("From the dump. A: type a name"));
+        snprintf(title[2], sizeof(title[2]), tr("Icon: %s"), U.hs_icon ? U.hs_icon_from
+                 : U.hs_app ? tr("The one it was added with") : dump_icon ? tr("The dump's own") : tr("The dump's, else SeedSwap's"));
+        snprintf(sub[2], sizeof(sub[2]), tr("A: a picture from SD:%s/" TITLEINFO_ICON_DIR_NAME), SS_ROOT);
+        snprintf(title[3], sizeof(title[3]), tr("Continue"));
         if (U.hs_app)
             snprintf(sub[3], sizeof(sub[3]), "%s",
-                     U.hs_icon ? "Put this icon on HOME" : "Put back the icon it was added with");
-        else snprintf(sub[3], sizeof(sub[3]), "Add the game to HOME with this %s", only ? "icon" : "name and icon");
+                     U.hs_icon ? tr("Put this icon on HOME") : tr("Put back the icon it was added with"));
+        else snprintf(sub[3], sizeof(sub[3]), tr("Add the game to HOME with this %s"), only ? tr("icon") : tr("name and icon"));
         for (int i = 0; i < hs_rows(); i++) {
             Rect row = {r.x + pad, y + 32 + 58 * i, rw, 52};
             card_row(row, i == U.hs_sel, false);
@@ -963,23 +971,23 @@ static void draw_dialog(void) {
         else {
             gfx_round(pv, 16, C_PANEL2);
             gfx_text_ellipsis(FONT_SMALL, pv.x + 12, pv.y + 48, pv.w - 24, C_FAINT,
-                              U.hs_app ? "As added" : dump_icon ? "The dump's icon" : "Default icon");
+                              U.hs_app ? tr("As added") : dump_icon ? tr("The dump's icon") : tr("Default icon"));
         }
         if (U.hs_status[0])
             gfx_text_wrap(FONT_SMALL, r.x + pad, y + 32 + 58 * hs_rows() + 2, w - pad * 2, 2, C_WARN, U.hs_status);
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
         if ((hs_row(U.hs_sel) == 1 && U.hs_name[0]) || (hs_row(U.hs_sel) == 2 && U.hs_icon)) {
-            bx -= 28 + hint_w("X", "Default");
-            hint(bx, by, "X", "Default");
+            bx -= 28 + hint_w("X", tr("Default"));
+            hint(bx, by, "X", tr("Default"));
         }
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_ICONS) {
         char where[160];
-        snprintf(where, sizeof(where), "Pictures in SD:%s/" TITLEINFO_ICON_DIR_NAME " (made square, 384 x 384)",
+        snprintf(where, sizeof(where), tr("Pictures in SD:%s/" TITLEINFO_ICON_DIR_NAME " (made square, 384 x 384)"),
                  SS_ROOT);
         gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, where);
         for (int k = 0; k < HOST_ROWS && U.icon_top + k < U.icon_count; k++) {
@@ -991,14 +999,14 @@ static void draw_dialog(void) {
             fmt_bytes(U.icons[i].size, sz, sizeof(sz));
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_DIM, sz);
         }
-        bx -= hint_w("B", "Back");
-        hint(bx, by, "B", "Back");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Back"));
+        hint(bx, by, "B", tr("Back"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_HOME_PICK) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "Pick a game dump to put on the HOME menu.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("Pick a game dump to put on the HOME menu."));
         for (int k = 0; k < HOST_ROWS && U.home_pick_top + k < U.home_pick_count; k++) {
             int i = U.home_pick_top + k;
             const NspInfo *n = &U.nsps[U.home_pick[i]];
@@ -1009,36 +1017,36 @@ static void draw_dialog(void) {
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 32, added ? C_FAINT : partial ? C_DIM : C_TEXT,
                               n->name[0] ? n->name : n->file);
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, added ? C_FAINT : C_DIM,
-                              partial ? "Some games in this dump are already on HOME" : n->path);
+                              partial ? tr("Some games in this dump are already on HOME") : n->path);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_LINK) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "Pick the game it is, or add it as a new one.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("Pick the game it is, or add it as a new one."));
         for (int k = 0; k < HOST_ROWS && U.link_top + k < U.link_rows; k++) {
             int i = U.link_top + k;
             Rect row = {r.x + pad, y + 32 + 58 * k, w - pad * 2, 52};
             card_row(row, i == U.link_sel, false);
-            const char *title = "A game that isn't in the library", *sub = "Add it as a new game, as it is.";
+            const char *title = tr("A game that isn't in the library"), *sub = tr("Add it as a new game, as it is.");
             char st[120];
             if (i > 0) {
                 const Game *x = &U.lib.games[U.link[i - 1]];
                 bool same = U.link_program && x->title_id == U.link_program;
-                snprintf(st, sizeof(st), "%s%s", same ? "Same game. " : "",
-                         x->parked ? "Its own copy in the library gets deleted." : "Its files are missing.");
+                snprintf(st, sizeof(st), "%s%s", same ? tr("Same game. ") : "",
+                         x->parked ? tr("Its own copy in the library gets deleted.") : tr("Its files are missing."));
                 title = x->name, sub = st;
             }
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 32, C_TEXT, title);
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_DIM, sub);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_DLC_PICK) {
@@ -1051,56 +1059,56 @@ static void draw_dialog(void) {
             char st[120];
             uint64_t id = p->home ? p->home : U.lib.games[p->game].title_id;
             card_row(row, i == U.place_sel, false);
-            snprintf(st, sizeof(st), "%s, %s%s", id >> 56 == 0x04 ? "Switch 2 version" : "Switch 1 version",
-                     p->home ? "installed on HOME" : "in the library",
-                     dlc_place_has(p, n->title_id) ? ". Has this DLC." : "");
+            snprintf(st, sizeof(st), "%s, %s%s", id >> 56 == 0x04 ? tr("Switch 2 version") : tr("Switch 1 version"),
+                     p->home ? tr("installed on HOME") : tr("in the library"),
+                     dlc_place_has(p, n->title_id) ? tr(". Has this DLC.") : "");
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 32, C_TEXT, dlc_place_name(p));
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_DIM, st);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_HOME_ACTION) {
         char dlc[80];
-        if (U.home_dlc_n) snprintf(dlc, sizeof(dlc), "%d new DLC dump%s on the SD card.", U.home_dlc_n,
+        if (U.home_dlc_n) snprintf(dlc, sizeof(dlc), tr("%d new DLC dump%s on the SD card."), U.home_dlc_n,
                                    U.home_dlc_n == 1 ? "" : "s");
-        else snprintf(dlc, sizeof(dlc), "No new DLC for it on the SD card.");
+        else snprintf(dlc, sizeof(dlc), tr("No new DLC for it on the SD card."));
         bool to_nand = U.home.where == HOME_SD, code_only = home_code_only(&U.home), broken = home_broken(&U.home);
         char move_sub[200];
         if (broken)
-            snprintf(move_sub, sizeof(move_sub), "Reinstalls it in system memory with its host's signature.");
+            snprintf(move_sub, sizeof(move_sub), tr("Reinstalls it in system memory with its host's signature."));
         else if (code_only && to_nand)
-            snprintf(move_sub, sizeof(move_sub), "Installs the whole game in system memory from its library copy.");
+            snprintf(move_sub, sizeof(move_sub), tr("Installs the whole game in system memory from its library copy."));
         else if (code_only)
-            snprintf(move_sub, sizeof(move_sub), "Only the part on HOME moves; its game files stay in the library.");
+            snprintf(move_sub, sizeof(move_sub), tr("Only the part on HOME moves; its game files stay in the library."));
         else
-            snprintf(move_sub, sizeof(move_sub), "Its installed files are copied there, then removed from the other storage.");
-        const char *labels[7] = {"Repair the HOME entry", "Hide the update notice", "Change the icon", "Add DLC",
-                                 broken ? "Repair the install" : to_nand ? "Move to system memory" : "Move to the SD card",
-                                 "Delete the leftover files", "Remove from HOME"};
-        const char *subs[7] = {"For when HOME says its data is corrupted or needs an update.", "HOME stops asking to update it.",
-                               "Download one or pick a picture.", dlc, move_sub,
-                               "The dump files and library copy this install doesn't need.",
-                               "Its save there is kept."};
+            snprintf(move_sub, sizeof(move_sub), tr("Its installed files are copied there, then removed from the other storage."));
+        const char *labels[7] = {tr("Repair the HOME entry"), tr("Hide the update notice"), tr("Change the icon"), tr("Add DLC"),
+                                 broken ? tr("Repair the install") : to_nand ? tr("Move to system memory") : tr("Move to the SD card"),
+                                 tr("Delete the leftover files"), tr("Remove from HOME")};
+        const char *subs[7] = {tr("For when HOME says its data is corrupted or needs an update."), tr("HOME stops asking to update it."),
+                               tr("Download one or pick a picture."), dlc, move_sub,
+                               tr("The dump files and library copy this install doesn't need."),
+                               tr("Its save there is kept.")};
         for (int i = 0; i < 7; i++) {
             Rect row = {r.x + pad, y + 32 + 58 * i, w - pad * 2, 52};
             card_row(row, i == U.home_action_sel, false);
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 32, C_TEXT, labels[i]);
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_DIM, subs[i]);
         }
-        bx -= hint_w("B", "Cancel");
-        hint(bx, by, "B", "Cancel");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= hint_w("B", tr("Cancel"));
+        hint(bx, by, "B", tr("Cancel"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_UPDATE) {
         char size[32], have[160];
         fmt_bytes(U.update.size, size, sizeof(size));
-        snprintf(have, sizeof(have), "You have %s. The download is %s.", SEEDSWAP_VERSION, size);
+        snprintf(have, sizeof(have), tr("You have %s. The download is %s."), SEEDSWAP_VERSION, size);
         gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, have);
         Rect box = {r.x + pad, y + 36, w - pad * 2 - 16, update_notes_h()};
         int full = text_h(FONT_SMALL, box.w, U.update.notes), most = full > box.h ? full - box.h : 0;
@@ -1109,16 +1117,17 @@ static void draw_dialog(void) {
         gfx_text_wrap(FONT_SMALL, box.x, box.y - U.update_scroll, box.w, 0, C_TEXT, U.update.notes);
         gfx_unclip();
         scrollbar((Rect){box.x + box.w + 8, box.y, 8, box.h}, U.update_scroll, full, box.h);
-        bx -= hint_w("B", "Not now");
-        hint(bx, by, "B", "Not now");
-        bx -= 28 + hint_w("A", "Update");
-        hint(bx, by, "A", "Update");
+        bx -= hint_w("B", tr("Not now"));
+        hint(bx, by, "B", tr("Not now"));
+        bx -= 28 + hint_w("A", tr("Update"));
+        hint(bx, by, "A", tr("Update"));
         return;
     }
     if (U.dlg == DLG_HOSTS) {
         const Library *L = &U.lib;
-        char fit[200] = "Library games run as the host you pick. Add to HOME doesn't need one.";
-        if (U.host_best >= 0) snprintf(fit, sizeof(fit), "Best fit is for %s. Add to HOME doesn't need a host.", L->games[U.host_game].name);
+        char fit[200];
+        snprintf(fit, sizeof(fit), "%s", tr("Library games run as the host you pick. Add to HOME doesn't need one."));
+        if (U.host_best >= 0) snprintf(fit, sizeof(fit), tr("Best fit is for %s. Add to HOME doesn't need a host."), L->games[U.host_game].name);
         gfx_text_ellipsis(FONT_SMALL, r.x + pad, y, w - pad * 2, C_DIM, fit);
         for (int k = 0; k < HOST_ROWS && U.host_top + k < U.host_row_count; k++) {
             int i = U.host_top + k;
@@ -1126,10 +1135,10 @@ static void draw_dialog(void) {
             card_row(row, i == U.host_sel, false);
             char sub[200], hex[17];
             bool shown = !U.host_rows[i].app && U.host_rows[i].i == L->host && L->host_chosen;
-            int problems = U.host_rows[i].problems, right = shown ? gfx_text_width(FONT_SMALL, "Shown") + 42 : 12;
+            int problems = U.host_rows[i].problems, right = shown ? gfx_text_width(FONT_SMALL, tr("Shown")) + 42 : 12;
             if (problems >= HOST_WONT_RUN || (problems >= 0 && problems == U.host_best)) {
                 bool bad = problems >= HOST_WONT_RUN;
-                const char *t = bad ? "Can't run it" : "Best fit";
+                const char *t = bad ? tr("Can't run it") : tr("Best fit");
                 int tw = gfx_text_width(FONT_SMALL, t) + 22;
                 right += tw;
                 pill(row.x + row.w - right, row.y + 12, t, tint(bad ? C_WARN : C_GOOD, 40), bad ? C_WARN : C_GOOD);
@@ -1139,7 +1148,7 @@ static void draw_dialog(void) {
                 hosts_hex(a->id, hex);
                 gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - right - 24, C_TEXT, a->name[0] ? a->name : hex);
                 snprintf(sub, sizeof(sub), "%s  \xe2\x80\xa2  %s", a->id >> 56 == 0x04 ? "Switch 2"
-                         : a->edition ? "Switch 2 Edition" : "Switch 1", a->ours ? "Added with SeedSwap" : "Not set up yet");
+                         : a->edition ? tr("Switch 2 Edition") : tr("Switch 1"), a->ours ? tr("Added with SeedSwap") : tr("Not set up yet"));
                 gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - 32, C_FAINT, sub);
                 continue;
             }
@@ -1149,43 +1158,43 @@ static void draw_dialog(void) {
             host_line(hi, sub, sizeof(sub));
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + 28, row.w - right - 24, C_DIM, sub);
             if (shown) {
-                int tw = gfx_text_width(FONT_SMALL, "Shown") + 22;
-                pill(row.x + row.w - tw - 12, row.y + 12, "Shown", tint(C_ACCENT, 40), C_ACCENT);
+                int tw = gfx_text_width(FONT_SMALL, tr("Shown")) + 22;
+                pill(row.x + row.w - tw - 12, row.y + 12, tr("Shown"), tint(C_ACCENT, 40), C_ACCENT);
             }
         }
-        bx -= hint_w("B", "Close");
-        hint(bx, by, "B", "Close");
+        bx -= hint_w("B", tr("Close"));
+        hint(bx, by, "B", tr("Close"));
         if (U.host_row_count && !U.host_rows[U.host_sel].app) {
-            bx -= 28 + hint_w("X", "Remove");
-            hint(bx, by, "X", "Remove");
+            bx -= 28 + hint_w("X", tr("Remove"));
+            hint(bx, by, "X", tr("Remove"));
         }
-        bx -= 28 + hint_w("Y", "Signatures");
-        hint(bx, by, "Y", "Signatures");
-        bx -= 28 + hint_w("A", "Choose");
-        hint(bx, by, "A", "Choose");
+        bx -= 28 + hint_w("Y", tr("Signatures"));
+        hint(bx, by, "Y", tr("Signatures"));
+        bx -= 28 + hint_w("A", tr("Choose"));
+        hint(bx, by, "A", tr("Choose"));
         return;
     }
     if (U.dlg == DLG_SIGNATURES) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "Add to HOME uses the one you pick. Without a pick, it finds one itself.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("Add to HOME uses the one you pick. Without a pick, it finds one itself."));
         for (int k = 0; k < HOST_ROWS && U.sig_top + k < U.sig_count + 2; k++) {
             int at = U.sig_top + k;
             Rect row = {r.x + pad, y + 32 + 58 * k, w - pad * 2, 52};
             if (!at || at == U.sig_s1 + 1) sig_header(row, at > 0);
             else sig_card(row, at - (at <= U.sig_s1 ? 1 : 2));
         }
-        bx -= hint_w("B", "Back");
-        hint(bx, by, "B", "Back");
+        bx -= hint_w("B", tr("Back"));
+        hint(bx, by, "B", tr("Back"));
         if (U.sig_count) {
-            const char *pick = U.sigs[U.sig_sel].picked ? "Unpick" : "Pick";
-            bx -= 28 + hint_w("X", "Remove");
-            hint(bx, by, "X", "Remove");
+            const char *pick = U.sigs[U.sig_sel].picked ? tr("Unpick") : tr("Pick");
+            bx -= 28 + hint_w("X", tr("Remove"));
+            hint(bx, by, "X", tr("Remove"));
             bx -= 28 + hint_w("A", pick);
             hint(bx, by, "A", pick);
         }
         return;
     }
     if (U.dlg == DLG_USERS) {
-        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, "Games run on this user, each with its own save.");
+        gfx_text(FONT_SMALL, r.x + pad, y, C_DIM, tr("Games run on this user, each with its own save."));
         for (int i = 0; i < U.user_count; i++) {
             const UserRow *u = &U.users[i];
             Rect row = {r.x + pad, y + 32 + user_pitch() * i, w - pad * 2, user_pitch() - 6};
@@ -1194,10 +1203,10 @@ static void draw_dialog(void) {
             gfx_text_ellipsis(FONT_BODY_BOLD, row.x + 16, row.y + 4, row.w - 200, off ? C_FAINT : C_TEXT, u->name);
             char sub[200];
             snprintf(sub, sizeof(sub), "%.8s\xe2\x80\xa6%s%s%s", u->hex, u->hex + 24,
-                     u->exploit ? "  \xe2\x80\xa2  has the exploit save" : "",
-                     u->no_save && !u->exploit ? "  \xe2\x80\xa2  no save yet" : "");
+                     u->exploit ? tr("  \xe2\x80\xa2  has the exploit save") : "",
+                     u->no_save && !u->exploit ? tr("  \xe2\x80\xa2  no save yet") : "");
             gfx_text_ellipsis(FONT_SMALL, row.x + 16, row.y + row.h - 24, row.w - 32, C_DIM, sub);
-            const char *tag = u->play ? "Play user" : u->exploit ? "Never" : u->kept_out ? "Kept out" : NULL;
+            const char *tag = u->play ? tr("Play user") : u->exploit ? tr("Never") : u->kept_out ? tr("Kept out") : NULL;
             if (tag) {
                 Color tc = u->play ? C_ACCENT : C_FAINT;
                 int tw = gfx_text_width(FONT_SMALL, tag) + 22;
@@ -1211,54 +1220,54 @@ static void draw_dialog(void) {
             gfx_text_wrap(FONT_SMALL, r.x + pad, wy, w - pad * 2, 3, C_WARN, why);
         else if (users_exploit_unknown())
             gfx_text_wrap(FONT_SMALL, r.x + pad, wy, w - pad * 2, 3, C_WARN,
-                          "Don't pick the user whose Seedsow save has the exploit: SeedSwap writes to the play user's save.");
+                          tr("Don't pick the user whose Seedsow save has the exploit: SeedSwap writes to the play user's save."));
         else if (!U.lib.play_user_set)
-            gfx_text_wrap(FONT_SMALL, r.x + pad, wy, w - pad * 2, 3, C_DIM, "Other users are never touched.");
-        bx -= hint_w("B", "Close");
-        hint(bx, by, "B", "Close");
+            gfx_text_wrap(FONT_SMALL, r.x + pad, wy, w - pad * 2, 3, C_DIM, tr("Other users are never touched."));
+        bx -= hint_w("B", tr("Close"));
+        hint(bx, by, "B", tr("Close"));
         const UserRow *cur = U.user_count ? &U.users[U.user_sel] : NULL;
         if (cur && !cur->exploit && !cur->play) {
-            const char *yl = cur->kept_out ? "Let in" : "Keep out";
+            const char *yl = cur->kept_out ? tr("Let in") : tr("Keep out");
             bx -= 28 + hint_w("Y", yl);
             hint(bx, by, "Y", yl);
         }
         if (cur && !why) {
-            bx -= 28 + hint_w("A", "Choose");
-            hint(bx, by, "A", "Choose");
+            bx -= 28 + hint_w("A", tr("Choose"));
+            hint(bx, by, "A", tr("Choose"));
         }
         return;
     }
     if (home_add) home_add_body(r.x + pad, y, w - pad * 2, true);
     else gfx_text_wrap(FONT_BODY, r.x + pad, y, w - pad * 2, body_h / gfx_line_height(FONT_BODY), C_DIM, U.dlg_body);
     if (U.dlg == DLG_CONFIRM) {
-        const char *ok = U.act == ACT_SWITCH ? "Switch" : U.act == ACT_RESTORE ? "Restore" : U.act == ACT_DLC_ADD ? "Add"
-                       : U.act == ACT_DLC_REMOVE ? "Remove" : U.act == ACT_COMPAT_REVERT ? "Remove"
-                       : U.act == ACT_CONVERT ? (U.plan.programs[U.plan_prog].library >= 0 ? "Update" : "Convert")
-                       : U.act == ACT_ADOPT ? "Add" : U.act == ACT_LINK ? "Yes"
-                       : U.act == ACT_HOME_REMOVE ? "Remove" : U.act == ACT_HOME_DLC ? "Add"
-                       : U.act == ACT_HOME_UPDATE_PROMPT ? "Hide"
-                       : U.act == ACT_HOME_RESTORE_LIST ? "Undo"
-                       : U.act == ACT_HOME_REPAIR ? "Repair"
-                       : U.act == ACT_MTP_STOP ? "Stop"
-                       : U.act == ACT_DELETE_DUMPS || U.act == ACT_DELETE_GAME || U.act == ACT_HOME_CLEAN ? "Delete"
-                       : U.act == ACT_SET_USER ? "Choose"
-                       : U.act == ACT_REMOVE_HOST || U.act == ACT_REMOVE_SIGNATURE ? "Remove"
-                       : U.act == ACT_PICK_SIGNATURE ? "Pick"
-                       : U.act == ACT_ADD_HOST ? "Set up" : U.act == ACT_MOVE ? "Move"
+        const char *ok = U.act == ACT_SWITCH ? tr("Switch") : U.act == ACT_RESTORE ? tr("Restore") : U.act == ACT_DLC_ADD ? tr("Add")
+                       : U.act == ACT_DLC_REMOVE ? tr("Remove") : U.act == ACT_COMPAT_REVERT ? tr("Remove")
+                       : U.act == ACT_CONVERT ? (U.plan.programs[U.plan_prog].library >= 0 ? tr("Update") : tr("Convert"))
+                       : U.act == ACT_ADOPT ? tr("Add") : U.act == ACT_LINK ? tr("Yes")
+                       : U.act == ACT_HOME_REMOVE ? tr("Remove") : U.act == ACT_HOME_DLC ? tr("Add")
+                       : U.act == ACT_HOME_UPDATE_PROMPT ? tr("Hide")
+                       : U.act == ACT_HOME_RESTORE_LIST ? tr("Undo")
+                       : U.act == ACT_HOME_REPAIR ? tr("Repair")
+                       : U.act == ACT_MTP_STOP ? tr("Stop")
+                       : U.act == ACT_DELETE_DUMPS || U.act == ACT_DELETE_GAME || U.act == ACT_HOME_CLEAN ? tr("Delete")
+                       : U.act == ACT_SET_USER ? tr("Choose")
+                       : U.act == ACT_REMOVE_HOST || U.act == ACT_REMOVE_SIGNATURE ? tr("Remove")
+                       : U.act == ACT_PICK_SIGNATURE ? tr("Pick")
+                       : U.act == ACT_ADD_HOST ? tr("Set up") : U.act == ACT_MOVE ? tr("Move")
                        : U.act == ACT_MODS_APPLY ? (mods_on(&U.mod_sets[U.act_arg])
-                                                        ? (row_kaihen(U.act_arg) ? "Copy" : "Build in") : "Take off")
-                       : "Back up";
-        const char *no = U.act == ACT_DELETE_DUMPS || U.act == ACT_HOME_CLEAN ? "Keep" : "Cancel";
+                                                        ? (row_kaihen(U.act_arg) ? tr("Copy") : tr("Build in")) : tr("Take off"))
+                       : tr("Back up");
+        const char *no = U.act == ACT_DELETE_DUMPS || U.act == ACT_HOME_CLEAN ? tr("Keep") : tr("Cancel");
         bx -= hint_w("B", no);
         hint(bx, by, "B", no);
         if (U.act == ACT_HOME_ADD) {
             if (U.home_ok[HOME_NAND]) {
-                bx -= 28 + hint_w("A", "System memory");
-                hint(bx, by, "A", "System memory");
+                bx -= 28 + hint_w("A", tr("System memory"));
+                hint(bx, by, "A", tr("System memory"));
             }
             if (U.home_ok[HOME_SD]) {
-                bx -= 28 + hint_w("X", "SD card");
-                hint(bx, by, "X", "SD card");
+                bx -= 28 + hint_w("X", tr("SD card"));
+                hint(bx, by, "X", tr("SD card"));
             }
         } else {
             bx -= 28 + hint_w("A", ok);
@@ -1266,13 +1275,13 @@ static void draw_dialog(void) {
         }
         if (U.act == ACT_DLC_ADD && U.dlc_all_n > 1) {
             char all[32];
-            snprintf(all, sizeof(all), "Add all %d", U.dlc_all_n);
+            snprintf(all, sizeof(all), tr("Add all %d"), U.dlc_all_n);
             bx -= 28 + hint_w("X", all);
             hint(bx, by, "X", all);
         }
         if (U.act == ACT_DELETE_GAME && U.del_saves_offer) {
-            bx -= 28 + hint_w("X", "Delete with saves");
-            hint(bx, by, "X", "Delete with saves");
+            bx -= 28 + hint_w("X", tr("Delete with saves"));
+            hint(bx, by, "X", tr("Delete with saves"));
         }
     } else {
         bx -= hint_w("A", "OK");
@@ -1317,7 +1326,7 @@ static void begin_progress(const char *title) {
     U.prog = -1;
     U.prog_last = 0;
     snprintf(U.dlg_title, sizeof(U.dlg_title), "%s", title);
-    snprintf(U.prog_text, sizeof(U.prog_text), "Starting…");
+    snprintf(U.prog_text, sizeof(U.prog_text), tr("Starting…"));
     redraw();
 }
 
@@ -1340,7 +1349,9 @@ static void home_icons_load(void) {
     if (!U.home_icons) return;
     U.home_icons_cap = U.home_count;
     for (int i = 0; i < U.home_count; i++) {
-        if (game_by_title(U.home_installs[i].app_id) >= 0) continue;
+        int gi = game_by_title(U.home_installs[i].app_id);
+        /* A Library entry without icon.jpg must not hide the HOME icon cache. */
+        if (gi >= 0 && U.lib.games[gi].icon_small.px) continue;
         void *blob = NULL;
         size_t len = 0;
         if (!home_kept_icon(U.home_installs[i].app_id, &blob, &len)) continue;
@@ -1371,9 +1382,9 @@ static const char *home_nup_blocker(uint64_t app) {
     static char why[200];
     const Library *L = &U.lib;
     int gi = game_by_title(app);
-    if (L->journal_pending) return "The last switch didn't finish. Check the Log tab first.";
+    if (L->journal_pending) return tr("The last switch didn't finish. Check the Log tab first.");
     if (gi >= 0 && L->games[gi].host >= 0 && L->hs.list[L->games[gi].host].id != app) {
-        snprintf(why, sizeof(why), "It's in %s now. Choose that host (-) and switch it to another game first.",
+        snprintf(why, sizeof(why), tr("It's in %s now. Choose that host (-) and switch it to another game first."),
                  L->hs.list[L->games[gi].host].name);
         return why;
     }
@@ -1381,8 +1392,8 @@ static const char *home_nup_blocker(uint64_t app) {
 }
 
 static const char *home_start_note(void) {
-    return plat_signature_source() == SIGSRC_HEN ? "It starts only while kaiHEN is running."
-        : "It starts only while kaiHEN is running. If it won't start after a kaiHEN start, open SeedSwap once.";
+    return plat_signature_source() == SIGSRC_HEN ? tr("It starts only while kaiHEN is running.")
+        : tr("It starts only while kaiHEN is running. If it won't start after a kaiHEN start, open SeedSwap once.");
 }
 
 static void hide_notice(const HomeInstall *res, char *out, size_t n) {
@@ -1390,18 +1401,17 @@ static void hide_notice(const HomeInstall *res, char *out, size_t n) {
     bool changed = false;
     out[0] = 0;
     if (res->entry_version != res->version) {
-        snprintf(out, n, "\n\nThe firmware blocks version %u of it. Its files are newer (%s), so its HOME entry says "
-                 "version %u.", res->version, res->display_version, res->entry_version);
+        snprintf(out, n, tr("\n\nThe firmware blocks version %u of it. Its files are newer (%s), so its HOME entry says " "version %u."), res->version, res->display_version, res->entry_version);
         size_t used = strlen(out);
         out += used;
         n -= used;
     }
     if (!U.home_remove_prompt) return;
     if (home_hide_update(res->app_id, res->entry_version, &changed, e2, sizeof(e2))) {
-        if (changed) snprintf(out, n, " Its update notice is hidden.");
+        if (changed) snprintf(out, n, tr(" Its update notice is hidden."));
     } else {
         app_log("ERROR HOME: the update notice of %016llx is not hidden: %s", (unsigned long long)res->app_id, e2);
-        snprintf(out, n, "\n\nIts update notice is not hidden: %s", e2);
+        snprintf(out, n, tr("\n\nIts update notice is not hidden: %s"), e2);
     }
 }
 
@@ -1503,13 +1513,13 @@ static bool home_to_library(bool unhosted, bool *converted, char *warn, size_t w
     int gi = game_by_title(U.home.app_id);
     *converted = false;
     if (warn && warn_n) warn[0] = 0;
-    const char *tail = unhosted ? "Its files were moved back from its own host to the library. Nothing was put on HOME."
-                                : "Nothing was put on HOME.";
+    const char *tail = unhosted ? tr("Its files were moved back from its own host to the library. Nothing was put on HOME.")
+                                : tr("Nothing was put on HOME.");
     bool have = gi >= 0 && game_has_files(&L->games[gi]);
     bool planned = convert_plan(L, src, home_update_path(), U.keys_path, U.home_app_idx, &U.plan, err, sizeof(err));
     if (!planned) {
         if (have) return true;
-        message(C_BAD, "Not added", "The game couldn't be added to the library: %s\n\n%s", err, tail);
+        message(C_BAD, tr("Not added"), tr("The game couldn't be added to the library: %s\n\n%s"), err, tail);
         return false;
     }
     int pi = plan_preferred_program(&U.plan, U.home.app_id);
@@ -1533,7 +1543,7 @@ static bool home_to_library(bool unhosted, bool *converted, char *warn, size_t w
     bool ok = !why && convert_run(L, &U.plan, pi, false, U.keys_path, step_progress, &cres, err, sizeof(err));
     reload();
     if (!ok)
-        message(C_BAD, "Not added", "The game couldn't be added to the library: %s\n\n%s", why ? why : err, tail);
+        message(C_BAD, tr("Not added"), tr("The game couldn't be added to the library: %s\n\n%s"), why ? why : err, tail);
     else if (warn && warn_n && cres.warnings[0])
         snprintf(warn, warn_n, "\n\n%s", cres.warnings);
     *converted = ok;
@@ -1546,19 +1556,18 @@ static void home_add_ownhost(const HomeTarget *t) {
     uint64_t app = U.home.app_id;
     bool nup = U.home_nup[0] != 0, converted = false, ok;
     snprintf(name, sizeof(name), "%s", U.home.name);
-    snprintf(title, sizeof(title), "Adding %s to HOME", name);
+    snprintf(title, sizeof(title), tr("Adding %s to HOME"), name);
     begin_progress(title);
     plat_keep_awake(true);
     const char *why = home_nup_blocker(app);
     if (why) {
-        message(C_BAD, "Not added", "%s\n\nNothing was changed.", why);
+        message(C_BAD, tr("Not added"), tr("%s\n\nNothing was changed."), why);
         goto out;
     }
     bool unhosted = hosts_find(&L->hs, app) >= 0;
     if (!home_unhost(app, err, sizeof(err))) {
         reload();
-        message(C_BAD, "Not added", "Its files couldn't be moved back to the library from its own host: %s\n\nNothing "
-                "was put on HOME.", err);
+        message(C_BAD, tr("Not added"), tr("Its files couldn't be moved back to the library from its own host: %s\n\nNothing " "was put on HOME."), err);
         goto out;
     }
     reload();
@@ -1571,14 +1580,14 @@ static void home_add_ownhost(const HomeTarget *t) {
     if (!home_install(U.home_base, home_update_path(), U.keys_path, U.home_app_idx, t, nup ? NULL : U.hs_icon,
                       nup ? 0 : U.hs_icon_n,
                       step_progress, &res, err, sizeof(err))) {
-        message(C_BAD, "Not added", "It couldn't be put on HOME: %s%s%s", err,
-                converted ? "\n\nThe game is in the library." : "",
-                unhosted ? "\n\nIts files were moved back from its own host to the library." : "");
+        message(C_BAD, tr("Not added"), tr("It couldn't be put on HOME: %s%s%s"), err,
+                converted ? tr("\n\nThe game is in the library.") : "",
+                unhosted ? tr("\n\nIts files were moved back from its own host to the library.") : "");
         goto out;
     }
     char hidden[400];
     hide_notice(&res, hidden, sizeof(hidden));
-    progress_cb(0.98f, "Switching the game in");
+    progress_cb(0.98f, tr("Switching the game in"));
     int hi = hosts_find(&L->hs, app);
     if (hi >= 0) {
         bool same = (hi == L->host && L->host_chosen);
@@ -1586,21 +1595,18 @@ static void home_add_ownhost(const HomeTarget *t) {
         if (same) lib_load(L);
     } else if (!lib_host_add(L, app, name, err, sizeof(err))) {
         reload();
-        message(C_WARN, "On HOME, not ready", "%s is on HOME, but couldn't be made a host: %s\n\nMake it a host (-) and "
-                "switch the game in.", name, err);
+        message(C_WARN, tr("On HOME, not ready"), tr("%s is on HOME, but couldn't be made a host: %s\n\nMake it a host (-) and " "switch the game in."), name, err);
         goto out;
     }
     int gi = game_by_title(app);
-    if (gi < 0) snprintf(err, sizeof(err), "The game isn't in the library.");
+    if (gi < 0) snprintf(err, sizeof(err), tr("The game isn't in the library."));
     ok = gi >= 0 && (L->games[gi].active || lib_switch(L, gi, progress_cb, err, sizeof(err)));
     reload();
-    if (ok) message(conv_warn[0] ? C_WARN : C_ACCENT, "Added to HOME",
-                    "%s is on the HOME menu. Its files run off the SD card from the library%s. %s%s%s%s", name,
-                    res.where == HOME_NAND ? ", and a small part of it is in system memory" : "",
-                    home_start_note(), !nsd_is_name(U.home_base) && file_dlc(U.home_base, app) ? "\n\nIts DLC wasn't added. DLC in the same file as "
-                    "its game only works when the whole game is on HOME." : "", hidden, conv_warn);
-    else message(C_WARN, "On HOME, not ready", "%s is on HOME, but its files couldn't be switched in: %s\n\nChoose it in "
-                 "Hosts (-) and switch the game in.", name, err);
+    if (ok) message(conv_warn[0] ? C_WARN : C_ACCENT, tr("Added to HOME"),
+                    tr("%s is on the HOME menu. Its files run off the SD card from the library%s. %s%s%s%s"), name,
+                    res.where == HOME_NAND ? tr(", and a small part of it is in system memory") : "",
+                    home_start_note(), !nsd_is_name(U.home_base) && file_dlc(U.home_base, app) ? tr("\n\nIts DLC wasn't added. DLC in the same file as " "its game only works when the whole game is on HOME.") : "", hidden, conv_warn);
+    else message(C_WARN, tr("On HOME, not ready"), tr("%s is on HOME, but its files couldn't be switched in: %s\n\nChoose it in " "Hosts (-) and switch the game in."), name, err);
 out:
     plat_keep_awake(false);
     home_stub_drop();
@@ -1625,7 +1631,7 @@ static void home_direct_probe(void) {
 static void home_add_direct(HomeWhere where) {
     char err[400] = "", title[200], name[128], hidden[400] = "";
     snprintf(name, sizeof(name), "%s", U.home.name);
-    snprintf(title, sizeof(title), "Adding %s to HOME", name);
+    snprintf(title, sizeof(title), tr("Adding %s to HOME"), name);
     begin_progress(title);
     plat_keep_awake(true);
     NupHomeStyle style = {
@@ -1638,9 +1644,9 @@ static void home_add_direct(HomeWhere where) {
               nup_home_install(&U.lib, &U.plan, where, U.keys_path, &style, home_progress, &res, err, sizeof(err));
     if (ok) hide_notice(&res, hidden, sizeof(hidden));
     reload();
-    if (!ok) message(C_BAD, "Not added", "%s", err);
-    else message(C_ACCENT, "Added to HOME",
-                 "%s is on the HOME menu, all of it %s. %s\n\nIt has its own save there, separate from SeedSwap's.%s",
+    if (!ok) message(C_BAD, tr("Not added"), "%s", err);
+    else message(C_ACCENT, tr("Added to HOME"),
+                 tr("%s is on the HOME menu, all of it %s. %s\n\nIt has its own save there, separate from SeedSwap's.%s"),
                  res.name, home_where_name(res.where), home_start_note(), hidden);
     plat_keep_awake(false);
     home_stub_drop();
@@ -1654,14 +1660,13 @@ static void home_add_full(const HomeTarget *t0) {
     uint64_t app = U.home.app_id;
     bool nup = U.home_nup[0] != 0, converted = false;
     snprintf(name, sizeof(name), "%s", U.home.name);
-    snprintf(title, sizeof(title), "Adding %s to HOME", name);
+    snprintf(title, sizeof(title), tr("Adding %s to HOME"), name);
     begin_progress(title);
     plat_keep_awake(true);
     bool unhosted = hosts_find(&L->hs, app) >= 0;
     if (!home_unhost(app, err, sizeof(err))) {
         reload();
-        message(C_BAD, "Not added", "Its files couldn't be moved back to the library from its own host: %s\n\nNothing "
-                "was put on HOME.", err);
+        message(C_BAD, tr("Not added"), tr("Its files couldn't be moved back to the library from its own host: %s\n\nNothing " "was put on HOME."), err);
         goto out;
     }
     reload();
@@ -1671,8 +1676,8 @@ static void home_add_full(const HomeTarget *t0) {
     if (t.files == HOME_FILES_LIBRARY) {
         int gi = game_by_title(app);
         if (gi < 0 || !lib_game_files(L, gi, exefs, sizeof(exefs), romfs, sizeof(romfs))) {
-            message(C_BAD, "Not added", "The game isn't in the library.%s",
-                    unhosted ? "\n\nIts files were moved back from its own host to the library." : "");
+            message(C_BAD, tr("Not added"), tr("The game isn't in the library.%s"),
+                    unhosted ? tr("\n\nIts files were moved back from its own host to the library.") : "");
             goto out;
         }
         t.exefs = exefs;
@@ -1689,22 +1694,21 @@ static void home_add_full(const HomeTarget *t0) {
         const char *path = U.home_base;
         HomeDlcInfo in;
         int r = home_dlc_add(app, &path, 1, U.keys_path, false, progress_cb, &in, err, sizeof(err));
-        if (r > 0) snprintf(addons, sizeof(addons), "\n\n%d DLC in the same file went with it.", r);
-        else if (r < 0) snprintf(addons, sizeof(addons), "\n\nThe DLC in the same file wasn't added: %s", err);
+        if (r > 0) snprintf(addons, sizeof(addons), tr("\n\n%d DLC in the same file went with it."), r);
+        else if (r < 0) snprintf(addons, sizeof(addons), tr("\n\nThe DLC in the same file wasn't added: %s"), err);
         if (r >= 0 && in.left_out) {
             char needs[200];
             dlc_needs_text(&in, needs, sizeof(needs));
-            snprintf(addons + strlen(addons), sizeof(addons) - strlen(addons), "\n\nLeft out: %s", needs);
+            snprintf(addons + strlen(addons), sizeof(addons) - strlen(addons), tr("\n\nLeft out: %s"), needs);
         }
     }
     reload();
-    if (!ok) message(C_BAD, "Not added", "%s%s%s", err, converted ? "\n\nThe game is in the library." : "",
-                     unhosted ? "\n\nIts files were moved back from its own host to the library." : "");
-    else message(conv_warn[0] ? C_WARN : C_ACCENT, "Added to HOME",
-                 "%s is on the HOME menu, all of it %s. %s\n\nIt has its own save there, "
-                 "separate from SeedSwap's.%s%s%s%s%s", res.name, home_where_name(res.where), home_start_note(), addons, hidden,
-                 res.icon < 0 ? "\n\nIt has the dump's icon: the new one couldn't be put in." : "",
-                 nup ? "\n\nIts copy in the library isn't needed for this (Library, Y deletes it)." : "", conv_warn);
+    if (!ok) message(C_BAD, tr("Not added"), "%s%s%s", err, converted ? tr("\n\nThe game is in the library.") : "",
+                     unhosted ? tr("\n\nIts files were moved back from its own host to the library.") : "");
+    else message(conv_warn[0] ? C_WARN : C_ACCENT, tr("Added to HOME"),
+                 tr("%s is on the HOME menu, all of it %s. %s\n\nIt has its own save there, " "separate from SeedSwap's.%s%s%s%s%s"), res.name, home_where_name(res.where), home_start_note(), addons, hidden,
+                 res.icon < 0 ? tr("\n\nIt has the dump's icon: the new one couldn't be put in.") : "",
+                 nup ? tr("\n\nIts copy in the library isn't needed for this (Library, Y deletes it).") : "", conv_warn);
 out:
     plat_keep_awake(false);
     home_stub_drop();
@@ -1716,22 +1720,20 @@ static void home_remove_nup(void) {
     uint64_t app = U.home.app_id;
     snprintf(name, sizeof(name), "%s", U.home.name);
     U.home_nup[0] = 0;
-    begin_progress("Removing from HOME");
+    begin_progress(tr("Removing from HOME"));
     progress_cb(-1, name);
     if (!home_unhost(app, err, sizeof(err))) {
         reload();
-        message(C_BAD, "Not removed", "The game's files couldn't be moved back to the library: %s\n\nIt is still on "
-                "HOME.", err);
+        message(C_BAD, tr("Not removed"), tr("The game's files couldn't be moved back to the library: %s\n\nIt is still on " "HOME."), err);
         return;
     }
     if (!home_remove(app, err, sizeof(err))) {
         reload();
-        message(C_BAD, "Not removed", "%s", err);
+        message(C_BAD, tr("Not removed"), "%s", err);
         return;
     }
     reload();
-    message(C_ACCENT, "Removed from HOME", "%s is no longer on the HOME menu. Its save there is kept, and the game stays "
-            "in the library.", name);
+    message(C_ACCENT, tr("Removed from HOME"), tr("%s is no longer on the HOME menu. Its save there is kept, and the game stays " "in the library."), name);
 }
 
 static void convert_queue_next(void);
@@ -1747,18 +1749,17 @@ static void run_action(void) {
         Game *to = &L->games[U.act_arg];
         char name[128];
         snprintf(name, sizeof(name), "%s", to->name);
-        begin_progress("Switching games");
+        begin_progress(tr("Switching games"));
         bool ok = lib_switch(L, U.act_arg, progress_cb, err, sizeof(err));
         char note[260];
         snprintf(note, sizeof(note), "%s%s", L->switch_note[0] ? "\n\n" : "", L->switch_note);
         bool backed_up = L->switch_backed_up;
         reload();
         if (ok)
-            message(C_ACCENT, "Switched", "%s is ready. %s\n\nThe other game's save is kept for when you switch "
-                    "back.%s", name, when_text(), note);
+            message(C_ACCENT, tr("Switched"), tr("%s is ready. %s\n\nThe other game's save is kept for when you switch " "back.%s"), name, when_text(), note);
         else
-            message(C_BAD, "Switch failed", "%s\n\n%s", err,
-                    backed_up ? "Your save was backed up first (Saves tab)." : "Nothing was changed.");
+            message(C_BAD, tr("Switch failed"), "%s\n\n%s", err,
+                    backed_up ? tr("Your save was backed up first (Saves tab).") : tr("Nothing was changed."));
         break;
     }
     case ACT_LINK: {
@@ -1766,8 +1767,8 @@ static void run_action(void) {
         snprintf(name, sizeof(name), "%s", L->games[U.link_game].name);
         bool ok = lib_link_unknown(L, U.act_arg, U.link_game, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "Linked", "%s is the active game. You can switch games again.", name);
-        else message(C_BAD, "Not linked", "%s", err);
+        if (ok) message(C_ACCENT, tr("Linked"), tr("%s is the active game. You can switch games again."), name);
+        else message(C_BAD, tr("Not linked"), "%s", err);
         break;
     }
     case ACT_ADOPT: {
@@ -1775,25 +1776,24 @@ static void run_action(void) {
         reload();
         int a = lib_active(L);
         if (ok)
-            message(C_ACCENT, "Added to the library", "%s is in the library now, as the active game. You can switch "
-                    "games again.", a >= 0 ? L->games[a].name : "The game");
-        else message(C_BAD, "Not added", "%s", err);
+            message(C_ACCENT, tr("Added to the library"), tr("%s is in the library now, as the active game. You can switch " "games again."), a >= 0 ? L->games[a].name : tr("The game"));
+        else message(C_BAD, tr("Not added"), "%s", err);
         break;
     }
     case ACT_BACKUP: {
-        begin_progress("Backing up the save");
-        bool ok = saves_backup_now(L, "by hand", progress_cb, err, sizeof(err));
+        begin_progress(tr("Backing up the save"));
+        bool ok = saves_backup_now(L, tr("by hand"), progress_cb, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "Backed up", "Saved to SD:%s.", BACKUPS_DIR);
-        else message(C_BAD, "Backup failed", "%s", err);
+        if (ok) message(C_ACCENT, tr("Backed up"), tr("Saved to SD:%s."), BACKUPS_DIR);
+        else message(C_BAD, tr("Backup failed"), "%s", err);
         break;
     }
     case ACT_RESTORE: {
-        begin_progress("Restoring the save");
+        begin_progress(tr("Restoring the save"));
         bool ok = saves_restore(L, U.act_arg, progress_cb, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "Restored", "Backup restored. The save it replaced was backed up too.");
-        else message(C_BAD, "Restore failed", "%s\n\nYour save is unchanged.", err);
+        if (ok) message(C_ACCENT, tr("Restored"), tr("Backup restored. The save it replaced was backed up too."));
+        else message(C_BAD, tr("Restore failed"), tr("%s\n\nYour save is unchanged."), err);
         break;
     }
     case ACT_COMPAT: {
@@ -1801,18 +1801,18 @@ static void run_action(void) {
         bool automatic = U.compat_auto_run;
         U.compat_auto_run = false;
         snprintf(name, sizeof(name), "%s", L->games[U.act_arg].name);
-        begin_progress("Applying Nintendo's patches");
+        begin_progress(tr("Applying Nintendo's patches"));
         bool ok = lib_compat(L, U.act_arg, true, progress_cb, err, sizeof(err));
         CompatInfo info = L->games[U.act_arg].compat;
         reload();
         if (!ok)
-            message(C_BAD, "Patches not applied", "%s\n\n%s is unchanged.", err, name);
+            message(C_BAD, tr("Patches not applied"), tr("%s\n\n%s is unchanged."), err, name);
         else if (info.state == COMPAT_ST_APPLIED)
-            message(C_ACCENT, "Patches applied", "Applied Nintendo's %d patch%s for %s (system %s).%s", info.changes,
+            message(C_ACCENT, tr("Patches applied"), tr("Applied Nintendo's %d patch%s for %s (system %s).%s"), info.changes,
                     info.changes == 1 ? "" : "es", name, info.version,
-                    automatic ? " This is done once for every new game." : "");
+                    automatic ? tr(" This is done once for every new game.") : "");
         else if (!automatic)
-            message(C_INFO, "Nothing to patch", "Nintendo has no patches for %s (system %s).", name, info.version);
+            message(C_INFO, tr("Nothing to patch"), tr("Nintendo has no patches for %s (system %s)."), name, info.version);
         else
             U.dlg = DLG_NONE;
         break;
@@ -1822,14 +1822,14 @@ static void run_action(void) {
         snprintf(name, sizeof(name), "%s", L->games[U.act_arg].name);
         bool ok = lib_compat_revert(L, U.act_arg, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "Patches removed", "%s is back to its unpatched files. Press X to patch it again.", name);
-        else message(C_BAD, "Not removed", "%s", err);
+        if (ok) message(C_ACCENT, tr("Patches removed"), tr("%s is back to its unpatched files. Press X to patch it again."), name);
+        else message(C_BAD, tr("Not removed"), "%s", err);
         break;
     }
     case ACT_DLC_ADD: {
         char name[128];
         snprintf(name, sizeof(name), "%s", L->games[U.act_arg].name);
-        begin_progress("Adding DLC");
+        begin_progress(tr("Adding DLC"));
         DlcResult res;
         const char **siblings = U.nsp_sibs;
         int nsib = 0;
@@ -1868,17 +1868,17 @@ static void run_action(void) {
         snprintf(gid, sizeof(gid), "%s", L->games[U.act_arg].id);
         reload();
         if (!ok) {
-            message(C_BAD, "Not added", "%s\n\n%s wasn't changed.", err, name);
+            message(C_BAD, tr("Not added"), tr("%s\n\n%s wasn't changed."), err, name);
             break;
         }
         char body[1100];
         bool warn = res.warning[0] || res.skipped[0];
         if (warn)
-            snprintf(body, sizeof(body), "Added %s to %s.%s%s%s%s", res.name, name, res.warning[0] ? "\n\n" : "",
-                     res.warning, res.skipped[0] ? "\n\nLeft out: " : "", res.skipped);
+            snprintf(body, sizeof(body), tr("Added %s to %s.%s%s%s%s"), res.name, name, res.warning[0] ? "\n\n" : "",
+                     res.warning, res.skipped[0] ? tr("\n\nLeft out: ") : "", res.skipped);
         else
-            snprintf(body, sizeof(body), "Added %s to %s. %s", res.name, name,
-                     active ? when_text() : "It's there next time you switch to the game.");
+            snprintf(body, sizeof(body), tr("Added %s to %s. %s"), res.name, name,
+                     active ? when_text() : tr("It's there next time you switch to the game."));
         int gi = find_game(gid);
         U.del_bytes = 0;
         U.del_n = 0;
@@ -1893,7 +1893,7 @@ static void run_action(void) {
             }
         }
         if (!U.del_n) {
-            message(warn ? C_WARN : C_ACCENT, warn ? "Added, but check it" : "DLC added", "%s", body);
+            message(warn ? C_WARN : C_ACCENT, warn ? tr("Added, but check it") : tr("DLC added"), "%s", body);
             break;
         }
         char freed[32];
@@ -1901,10 +1901,9 @@ static void run_action(void) {
         U.dlg = DLG_CONFIRM;
         U.act = ACT_DELETE_DUMPS;
         U.dlg_color = warn ? C_WARN : C_ACCENT;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "%s", warn ? "Added, but check it" : "DLC added");
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%s\n\nDelete the %s to free %s? Keep %s if you'll update the game here "
-                 "later: its DLC is added back from %s.", body, U.del_n == 1 ? "dump" : "dumps", freed,
-                 U.del_n == 1 ? "it" : "them", U.del_n == 1 ? "that file" : "these files");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), "%s", warn ? tr("Added, but check it") : tr("DLC added"));
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s\n\nDelete the %s to free %s? Keep %s if you'll update the game here " "later: its DLC is added back from %s."), body, U.del_n == 1 ? tr("dump") : tr("dumps"), freed,
+                 U.del_n == 1 ? "it" : tr("them"), U.del_n == 1 ? tr("that file") : tr("these files"));
         return;
     }
     case ACT_DELETE_GAME: {
@@ -1913,14 +1912,14 @@ static void run_action(void) {
         bool saves = U.del_saves;
         U.del_saves = false;
         int at = U.act_arg;
-        begin_progress("Deleting");
+        begin_progress(tr("Deleting"));
         bool ok = lib_delete(L, at, saves, err, sizeof(err));
         reload();
         if (ok) U.sel[TAB_LIBRARY] = at < L->count ? at : L->count ? L->count - 1 : 0;
-        if (!ok) message(C_BAD, "Not deleted", "%s", err);
-        else if (err[0]) message(C_WARN, "Deleted", "%s is deleted. %s", name, err);
-        else if (saves) message(C_ACCENT, "Deleted", "%s and its saves are deleted.", name);
-        else message(C_ACCENT, "Deleted", "%s is deleted.", name);
+        if (!ok) message(C_BAD, tr("Not deleted"), "%s", err);
+        else if (err[0]) message(C_WARN, tr("Deleted"), tr("%s is deleted. %s"), name, err);
+        else if (saves) message(C_ACCENT, tr("Deleted"), tr("%s and its saves are deleted."), name);
+        else message(C_ACCENT, tr("Deleted"), tr("%s is deleted."), name);
         break;
     }
     case ACT_DLC_REMOVE: {
@@ -1928,14 +1927,14 @@ static void run_action(void) {
         snprintf(name, sizeof(name), "%s", L->games[U.act_arg].name);
         bool ok = lib_dlc_remove(L, U.act_arg, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "DLC removed", "%s no longer has its DLC.", name);
-        else message(C_BAD, "Not removed", "%s", err);
+        if (ok) message(C_ACCENT, tr("DLC removed"), tr("%s no longer has its DLC."), name);
+        else message(C_BAD, tr("Not removed"), "%s", err);
         break;
     }
     case ACT_HOME_ADD: {
         HomeTarget t;
         if (!U.home_ok[U.home_where]) {
-            message(C_BAD, "Can't add to HOME", "%s", U.home_why[U.home_where]);
+            message(C_BAD, tr("Can't add to HOME"), "%s", U.home_why[U.home_where]);
             home_stub_drop();
             U.home_nup[0] = 0;
         } else {
@@ -1950,12 +1949,12 @@ static void run_action(void) {
             home_remove_nup();
             break;
         }
-        begin_progress("Removing from HOME");
+        begin_progress(tr("Removing from HOME"));
         progress_cb(-1, U.home.name);
         bool removed = home_remove(U.home.app_id, err, sizeof(err));
         reload();
-        if (!removed) message(C_BAD, "Not removed", "%s", err);
-        else message(C_ACCENT, "Removed from HOME", "%s is no longer on the HOME menu. Its save there is kept.", U.home.name);
+        if (!removed) message(C_BAD, tr("Not removed"), "%s", err);
+        else message(C_ACCENT, tr("Removed from HOME"), tr("%s is no longer on the HOME menu. Its save there is kept."), U.home.name);
         break;
     }
     case ACT_HOME_MOVE: {
@@ -1964,7 +1963,7 @@ static void run_action(void) {
         HomeInstall res;
         bool full = broken || (home_code_only(&U.home) && to == HOME_NAND);
         int had_dlc = home_code_only(&U.home) ? 0 : U.home.dlc;
-        begin_progress(to == HOME_NAND ? "Moving the game to system memory" : "Moving the game to the SD card");
+        begin_progress(to == HOME_NAND ? tr("Moving the game to system memory") : tr("Moving the game to the SD card"));
         plat_keep_awake(true);
         progress_cb(-1, U.home.name);
         bool ok;
@@ -1974,8 +1973,7 @@ static void run_action(void) {
             int64_t rs = -1;
             if (gi < 0 || !lib_game_files(&U.lib, gi, exefs, sizeof(exefs), romfs, sizeof(romfs)) ||
                 vfs_stat(VFS_SD, exefs, NULL, NULL) || vfs_stat(VFS_SD, romfs, NULL, &rs) || rs <= 0) {
-                snprintf(err, sizeof(err), "Its game files aren't in SeedSwap's library copy. Add it to HOME again "
-                         "from its dump.");
+                snprintf(err, sizeof(err), tr("Its game files aren't in SeedSwap's library copy. Add it to HOME again " "from its dump."));
                 ok = false;
             } else if (!home_unhost(U.home.app_id, err, sizeof(err))) {
                 ok = false;
@@ -1983,8 +1981,7 @@ static void run_action(void) {
                 reload();
                 gi = game_by_title(U.home.app_id);
                 if (gi < 0 || !lib_game_files(&U.lib, gi, exefs, sizeof(exefs), romfs, sizeof(romfs))) {
-                    snprintf(err, sizeof(err), "Its game files aren't in SeedSwap's library copy. Add it to HOME "
-                             "again from its dump.");
+                    snprintf(err, sizeof(err), tr("Its game files aren't in SeedSwap's library copy. Add it to HOME " "again from its dump."));
                     ok = false;
                 } else {
                     ok = home_move_full(U.home.app_id, to, exefs, romfs, U.keys_path, broken, home_progress, &res,
@@ -1996,15 +1993,14 @@ static void run_action(void) {
         }
         plat_keep_awake(false);
         reload();
-        if (!ok) message(C_BAD, broken ? "Not repaired" : "Not moved", "%s", err);
+        if (!ok) message(C_BAD, broken ? tr("Not repaired") : tr("Not moved"), "%s", err);
         else if (broken) {
             int gi = game_by_title(U.home.app_id);
-            message(C_ACCENT, "Repaired", "%s is in system memory now, with its host's signature.%s", res.name,
-                    had_dlc > (gi >= 0 ? dlc_count(&U.lib.games[gi]) : 0) ? " Add its DLC again." : "");
+            message(C_ACCENT, tr("Repaired"), tr("%s is in system memory now, with its host's signature.%s"), res.name,
+                    had_dlc > (gi >= 0 ? dlc_count(&U.lib.games[gi]) : 0) ? tr(" Add its DLC again.") : "");
         }
-        else if (full) message(C_ACCENT, "Moved", "%s is in system memory now, with its save. Its library copy on "
-                             "the SD card isn't needed for it any more.", res.name);
-        else message(C_ACCENT, "Moved", "%s is %s now, with its save. %s", res.name, home_where_name(res.where),
+        else if (full) message(C_ACCENT, tr("Moved"), tr("%s is in system memory now, with its save. Its library copy on " "the SD card isn't needed for it any more."), res.name);
+        else message(C_ACCENT, tr("Moved"), tr("%s is %s now, with its save. %s"), res.name, home_where_name(res.where),
                      home_start_note());
         break;
     }
@@ -2029,16 +2025,15 @@ static void run_action(void) {
         U.del_lib_game = -1;
         reload();
         if (had_lib && !lib_ok)
-            message(C_WARN, "Dumps deleted", "Deleted %d dump file%s. Its library copy wasn't deleted: %s", done,
+            message(C_WARN, tr("Dumps deleted"), tr("Deleted %d dump file%s. Its library copy wasn't deleted: %s"), done,
                     done == 1 ? "" : "s", e2);
         else if (had_lib && done)
-            message(C_ACCENT, "Leftovers deleted", "Deleted %d dump file%s and the library copy. %s stays on HOME.",
+            message(C_ACCENT, tr("Leftovers deleted"), tr("Deleted %d dump file%s and the library copy. %s stays on HOME."),
                     done, done == 1 ? "" : "s", name);
         else if (had_lib)
-            message(C_ACCENT, "Leftovers deleted", "Deleted the library copy. %s stays on HOME.", name);
+            message(C_ACCENT, tr("Leftovers deleted"), tr("Deleted the library copy. %s stays on HOME."), name);
         else
-            message(C_ACCENT, "Leftovers deleted", "Deleted %d dump file%s. Its library copy is still needed, so it "
-                    "stays. %s stays on HOME.", done, done == 1 ? "" : "s", name);
+            message(C_ACCENT, tr("Leftovers deleted"), tr("Deleted %d dump file%s. Its library copy is still needed, so it " "stays. %s stays on HOME."), done, done == 1 ? "" : "s", name);
         break;
     }
     case ACT_HOME_DLC: {
@@ -2050,60 +2045,57 @@ static void run_action(void) {
         for (int i = 0; i < U.nsp_count; i++)
             if (U.nsps[i].kind == NSP_DLC && dlc_for_game(nsp_base_id(U.nsps[i].title_id), U.home.app_id))
                 sib[nsib++] = U.nsps[i].path;
-        begin_progress("Adding DLC");
+        begin_progress(tr("Adding DLC"));
         if (home_code_only(&U.home)) {
             int gi = game_by_title(U.home.app_id);
             DlcResult res;
             bool ok = gi >= 0 && lib_dlc_add_many(L, gi, paths, U.home_dlc_n, U.keys_path, sib, nsib, progress_cb, &res,
                                                    err, sizeof(err));
-            if (gi < 0) snprintf(err, sizeof(err), "The game isn't in the library.");
+            if (gi < 0) snprintf(err, sizeof(err), tr("The game isn't in the library."));
             reload();
-            if (!ok) message(C_BAD, "DLC not added", "%s\n\n%s wasn't changed.", err, name);
+            if (!ok) message(C_BAD, tr("DLC not added"), tr("%s\n\n%s wasn't changed."), err, name);
             else if (res.warning[0] || res.skipped[0])
-                message(C_WARN, "Added, but check it", "Added %s to %s.%s%s%s%s", res.name, name,
-                        res.warning[0] ? "\n\n" : "", res.warning, res.skipped[0] ? "\n\nLeft out: " : "", res.skipped);
-            else message(C_ACCENT, "DLC added", "Added %s to %s. It's there next time you start the game.", res.name,
+                message(C_WARN, tr("Added, but check it"), tr("Added %s to %s.%s%s%s%s"), res.name, name,
+                        res.warning[0] ? "\n\n" : "", res.warning, res.skipped[0] ? tr("\n\nLeft out: ") : "", res.skipped);
+            else message(C_ACCENT, tr("DLC added"), tr("Added %s to %s. It's there next time you start the game."), res.name,
                          name);
         } else {
             HomeDlcInfo in;
             int r = home_dlc_add(U.home.app_id, paths, U.home_dlc_n, U.keys_path, false, progress_cb, &in, err,
                                  sizeof(err));
             reload();
-            if (r < 0) message(C_BAD, "DLC not added", "%s\n\n%s wasn't changed.", err, name);
+            if (r < 0) message(C_BAD, tr("DLC not added"), tr("%s\n\n%s wasn't changed."), err, name);
             else if (in.beside)
-                message(C_ACCENT, "DLC added", "%d DLC added to %s on HOME. It's there next time you start the game.", r,
+                message(C_ACCENT, tr("DLC added"), tr("%d DLC added to %s on HOME. It's there next time you start the game."), r,
                         name);
-            else message(C_ACCENT, "DLC added", "%d DLC installed with %s. It's there next time you start the game.", r,
+            else message(C_ACCENT, tr("DLC added"), tr("%d DLC installed with %s. It's there next time you start the game."), r,
                          name);
         }
         break;
     }
     case ACT_HOME_UPDATE_PROMPT: {
-        begin_progress("Hiding the update notice");
+        begin_progress(tr("Hiding the update notice"));
         bool changed = false;
         bool blocked = false;
         bool ok = home_hide_update(U.home.app_id, U.home.entry_version, &changed, err, sizeof(err));
         uint32_t needs = ok ? home_launch_needs(&U.home, &blocked) : 0;
         reload();
         if (blocked)
-            message(C_WARN, needs ? "Repair it instead" : "It needs a real update", "The console's firmware won't start "
-                    "version %u of %s. Hiding the notice doesn't change that.\n\n%s", U.home.entry_version, U.home.name,
-                    needs ? "Its files are newer than that number. Choose Repair the HOME entry."
-                          : "Add it again together with a newer update.");
+            message(C_WARN, needs ? tr("Repair it instead") : tr("It needs a real update"), tr("The console's firmware won't start " "version %u of %s. Hiding the notice doesn't change that.\n\n%s"), U.home.entry_version, U.home.name,
+                    needs ? tr("Its files are newer than that number. Choose Repair the HOME entry.")
+                          : tr("Add it again together with a newer update."));
         else if (ok && !changed)
-            message(C_WARN, "Nothing to hide", "The console's version list asks for no newer version of %s. If HOME still "
-                    "wants an update, that comes from somewhere else.", U.home.name);
-        else if (ok) message(C_ACCENT, "Update notice hidden", "No update notice for %s now.", U.home.name);
-        else message(C_BAD, "Not hidden", "%s", err);
+            message(C_WARN, tr("Nothing to hide"), tr("The console's version list asks for no newer version of %s. If HOME still " "wants an update, that comes from somewhere else."), U.home.name);
+        else if (ok) message(C_ACCENT, tr("Update notice hidden"), tr("No update notice for %s now."), U.home.name);
+        else message(C_BAD, tr("Not hidden"), "%s", err);
         break;
     }
     case ACT_HOME_RESTORE_LIST: {
-        begin_progress("Showing update notices again");
+        begin_progress(tr("Showing update notices again"));
         int undone = home_show_updates(err, sizeof(err));
         reload();
-        if (undone >= 0) message(C_ACCENT, "Update notices back", "HOME offers updates again for the games "
-                                 "SeedSwap hid them for (%d).", undone);
-        else message(C_BAD, "Not changed", "%s", err);
+        if (undone >= 0) message(C_ACCENT, tr("Update notices back"), tr("HOME offers updates again for the games " "SeedSwap hid them for (%d)."), undone);
+        else message(C_BAD, tr("Not changed"), "%s", err);
         break;
     }
     case ACT_MTP_STOP:
@@ -2112,16 +2104,15 @@ static void run_action(void) {
         U.dlg = DLG_NONE;
         break;
     case ACT_HOME_REPAIR: {
-        begin_progress("Repairing the HOME entry");
+        begin_progress(tr("Repairing the HOME entry"));
         uint32_t raised = 0;
         bool ok = home_repair_record(U.home.app_id, &raised, err, sizeof(err));
         reload();
         if (ok && raised)
-            message(C_GOOD, "HOME entry repaired", "The firmware blocks version %u of %s. Its files are newer, so its HOME "
-                    "entry says version %u now. Its files weren't touched.", U.home.version, U.home.name, raised);
-        else if (ok) message(C_GOOD, "HOME entry repaired", "%s's HOME record was refreshed without touching its files.",
+            message(C_GOOD, tr("HOME entry repaired"), tr("The firmware blocks version %u of %s. Its files are newer, so its HOME " "entry says version %u now. Its files weren't touched."), U.home.version, U.home.name, raised);
+        else if (ok) message(C_GOOD, tr("HOME entry repaired"), tr("%s's HOME record was refreshed without touching its files."),
                         U.home.name);
-        else message(C_BAD, "Not repaired", "%s", err);
+        else message(C_BAD, tr("Not repaired"), "%s", err);
         break;
     }
     case ACT_MODS_APPLY: if (row_kaihen(U.act_arg)) {
@@ -2130,21 +2121,19 @@ static void run_action(void) {
         mods_set_free(&set);
         mods_set_copy(&set, &U.mod_sets[U.act_arg]);
         int on = mods_on(&set);
-        begin_progress(on ? "Copying mods" : "Taking the mods out");
+        begin_progress(on ? tr("Copying mods") : tr("Taking the mods out"));
         ModResult res;
         plat_keep_awake(true);
         bool ok = on ? mods_kaihen_apply(kt.dir, kt.rec, kt.id, &set, home_progress, &res, err, sizeof(err))
                      : mods_kaihen_remove(kt.rec, kt.id, err, sizeof(err));
         plat_keep_awake(false);
         reload();
-        if (!ok) message(C_BAD, on ? "Mods not copied" : "Mods not taken out", "%s\n\nNone of SeedSwap's copies are in "
-                         "kaiHEN's folder now.", err);
-        else if (!on) message(C_ACCENT, "Mods taken out", "%s runs without them from its next start.", kt.name);
+        if (!ok) message(C_BAD, on ? tr("Mods not copied") : tr("Mods not taken out"), tr("%s\n\nNone of SeedSwap's copies are in " "kaiHEN's folder now."), err);
+        else if (!on) message(C_ACCENT, tr("Mods taken out"), tr("%s runs without them from its next start."), kt.name);
         else {
             char size[32];
             fmt_bytes(res.bytes, size, sizeof(size));
-            message(res.note[0] ? C_WARN : C_ACCENT, "Mods copied", "%d mod%s for %s: %d file%s (%s), %d code file%s, "
-                    "%d patch%s. They load when the game starts.%s%s", on, on == 1 ? "" : "s", kt.name, res.added,
+            message(res.note[0] ? C_WARN : C_ACCENT, tr("Mods copied"), tr("%d mod%s for %s: %d file%s (%s), %d code file%s, " "%d patch%s. They load when the game starts.%s%s"), on, on == 1 ? "" : "s", kt.name, res.added,
                     res.added == 1 ? "" : "s", size, res.modules, res.modules == 1 ? "" : "s", res.patches,
                     res.patches == 1 ? "" : "es", res.note[0] ? "\n\n" : "", res.note);
         }
@@ -2159,7 +2148,7 @@ static void run_action(void) {
         snprintf(gid, sizeof(gid), "%s", L->games[gi].id);
         int on = mods_on(&set);
         bool active = L->games[gi].active;
-        begin_progress(on ? "Building in mods" : "Taking the mods off");
+        begin_progress(on ? tr("Building in mods") : tr("Taking the mods off"));
         ModResult res;
         plat_keep_awake(true);
         bool ok = lib_mods_apply(L, gi, &set, home_progress, &res, err, sizeof(err));
@@ -2170,32 +2159,32 @@ static void run_action(void) {
             static ModSet after;
             mods_set_free(&after);
             bool none = now < 0 || lib_mods_scan(L, now, &after) < 0 || !after.applied;
-            message(C_BAD, on ? "Mods not built in" : "Mods not taken off", "%s\n\n%s", err,
-                    none ? "No mods are built in now." : "The game's files are as they were.");
+            message(C_BAD, on ? tr("Mods not built in") : tr("Mods not taken off"), "%s\n\n%s", err,
+                    none ? tr("No mods are built in now.") : tr("The game's files are as they were."));
             break;
         }
         if (!on) {
-            message(C_ACCENT, "Mods taken off", "%s is back to its own files.", name);
+            message(C_ACCENT, tr("Mods taken off"), tr("%s is back to its own files."), name);
             break;
         }
         char size[32], body[900];
         fmt_bytes(res.bytes, size, sizeof(size));
-        snprintf(body, sizeof(body), "%d mod%s in %s.", on, on == 1 ? "" : "s", name);
+        snprintf(body, sizeof(body), tr("%d mod%s in %s."), on, on == 1 ? "" : "s", name);
         if (res.replaced || res.added)
-            snprintf(body + strlen(body), sizeof(body) - strlen(body), " Game files: %d replaced, %d added (%s).",
+            snprintf(body + strlen(body), sizeof(body) - strlen(body), tr(" Game files: %d replaced, %d added (%s)."),
                      res.replaced, res.added, size);
         if (res.modules)
-            snprintf(body + strlen(body), sizeof(body) - strlen(body), " Code: %d module%s changed.", res.modules,
+            snprintf(body + strlen(body), sizeof(body) - strlen(body), tr(" Code: %d module%s changed."), res.modules,
                      res.modules == 1 ? "" : "s");
         snprintf(body + strlen(body), sizeof(body) - strlen(body), "%s%s\n\n%s", res.note[0] ? "\n\n" : "", res.note,
-                 active ? when_text() : "It's there next time you switch to the game.");
-        message(res.note[0] ? C_WARN : C_ACCENT, "Mods built in", "%s", body);
+                 active ? when_text() : tr("It's there next time you switch to the game."));
+        message(res.note[0] ? C_WARN : C_ACCENT, tr("Mods built in"), "%s", body);
         break;
     }
     case ACT_CONVERT: {
         const ConvertProgram *p = &U.plan.programs[U.plan_prog];
         char title[160];
-        snprintf(title, sizeof(title), "Converting %s", p->name);
+        snprintf(title, sizeof(title), tr("Converting %s"), p->name);
         begin_progress(title);
         ConvertResult res;
         plat_keep_awake(true);
@@ -2214,17 +2203,17 @@ static void run_action(void) {
                 bool had_failures = conv_queue_finish(failures, sizeof(failures), successes, sizeof(successes));
                 if (successes[0]) {
                     if (had_failures)
-                        message(C_WARN, "Some games converted", "Converted:\n%s\n\nNot converted: %s\n\nSome games not converted:\n%s",
+                        message(C_WARN, tr("Some games converted"), tr("Converted:\n%s\n\nNot converted: %s\n\nSome games not converted:\n%s"),
                                 successes, err, failures);
                     else
-                        message(C_WARN, "Some games converted", "Converted:\n%s\n\nNot converted: %s\n\n%s", successes, err,
-                                p->library >= 0 ? "The game in the library wasn't changed." : "Nothing was added to the library.");
+                        message(C_WARN, tr("Some games converted"), tr("Converted:\n%s\n\nNot converted: %s\n\n%s"), successes, err,
+                                p->library >= 0 ? tr("The game in the library wasn't changed.") : tr("Nothing was added to the library."));
                 } else if (had_failures)
-                    message(C_BAD, "Not converted", "%s\n\n%s\n\nSome games not converted:\n%s", err,
-                            p->library >= 0 ? "The game in the library wasn't changed." : "Nothing was added to the library.", failures);
+                    message(C_BAD, tr("Not converted"), tr("%s\n\n%s\n\nSome games not converted:\n%s"), err,
+                            p->library >= 0 ? tr("The game in the library wasn't changed.") : tr("Nothing was added to the library."), failures);
                 else
-                    message(C_BAD, "Not converted", "%s\n\n%s", err,
-                            p->library >= 0 ? "The game in the library wasn't changed." : "Nothing was added to the library.");
+                    message(C_BAD, tr("Not converted"), "%s\n\n%s", err,
+                            p->library >= 0 ? tr("The game in the library wasn't changed.") : tr("Nothing was added to the library."));
             }
             break;
         }
@@ -2232,7 +2221,7 @@ static void run_action(void) {
         if (U.conv_queue_active) {
             char line[200];
             snprintf(line, sizeof(line), "%s %s%s\n", res.name, res.version,
-                     U.plan.has_update && p->with_update ? " (with update)" : "");
+                     U.plan.has_update && p->with_update ? tr(" (with update)") : "");
             list_append(U.conv_successes, sizeof(U.conv_successes), line);
             U.conv_success_n++;
         }
@@ -2251,40 +2240,40 @@ static void run_action(void) {
                           (queue_n < U.app_pick_total || had_queue_failures || n_successes < U.app_pick_total);
         char head[600], extra[sizeof(U.conv_failures) + sizeof(U.conv_successes) + 1024] = "", place[64] = "";
         if (n_successes > 1) {
-            snprintf(head, sizeof(head), "%d games are in the library.", n_successes);
+            snprintf(head, sizeof(head), tr("%d games are in the library."), n_successes);
             snprintf(extra, sizeof(extra), "%s", queue_successes);
             if (had_queue_failures)
-                snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), "\n\nSome games not converted:\n%s", queue_failures);
-            snprintf(U.dlg_title, sizeof(U.dlg_title), "Converted %d games", n_successes);
+                snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), tr("\n\nSome games not converted:\n%s"), queue_failures);
+            snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Converted %d games"), n_successes);
         } else {
             char size[32];
             fmt_bytes((int64_t)res.romfs_size, size, sizeof(size));
             int gi = find_game(res.id);
             bool active = gi >= 0 && U.lib.games[gi].active;
-            snprintf(extra, sizeof(extra), "%s%s%sNintendo's patches: %s.%s%s%s%s", res.fixes[0] ? "Fixes: " : "", res.fixes,
-                     res.fixes[0] ? ".\n" : "", res.compat, res.dlc[0] ? "\nDLC: " : "", res.dlc,
+            snprintf(extra, sizeof(extra), tr("%s%s%sNintendo's patches: %s.%s%s%s%s"), res.fixes[0] ? tr("Fixes: ") : "", res.fixes,
+                     res.fixes[0] ? ".\n" : "", res.compat, res.dlc[0] ? tr("\nDLC: ") : "", res.dlc,
                      res.warnings[0] ? "\n\n" : "", res.warnings);
             if (had_queue_failures)
-                snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), "\n\nSome games not converted:\n%s", queue_failures);
-            if (res.replaced) snprintf(place, sizeof(place), ", replacing %s (save kept)", res.replaced_version);
-            snprintf(head, sizeof(head), "%s %s is in the library%s (%s, took %d:%02d). %s", res.name, res.version, place,
-                     size, res.seconds / 60, res.seconds % 60, active ? when_text() : "Switch to it in the Library.");
-            snprintf(U.dlg_title, sizeof(U.dlg_title), "%s %s", res.replaced ? "Updated:" : "Converted:", res.name);
+                snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), tr("\n\nSome games not converted:\n%s"), queue_failures);
+            if (res.replaced) snprintf(place, sizeof(place), tr(", replacing %s (save kept)"), res.replaced_version);
+            snprintf(head, sizeof(head), tr("%s %s is in the library%s (%s, took %d:%02d). %s"), res.name, res.version, place,
+                     size, res.seconds / 60, res.seconds % 60, active ? when_text() : tr("Switch to it in the Library."));
+            snprintf(U.dlg_title, sizeof(U.dlg_title), "%s %s", res.replaced ? tr("Updated:") : tr("Converted:"), res.name);
         }
         if (truncated)
             snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra),
-                     "\n\nOnly the first %d of the %d games in this dump can be added.",
+                     tr("\n\nOnly the first %d of the %d games in this dump can be added."),
                      U.app_pick_n, U.app_pick_total);
         else if (incomplete)
             snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra),
-                     "\n\nThis dump holds %d games and %d %s converted, so it stays on the SD card.", U.app_pick_total,
+                     tr("\n\nThis dump holds %d games and %d %s converted, so it stays on the SD card."), U.app_pick_total,
                      n_successes, n_successes == 1 ? "was" : "were");
         U.del_bytes = 0;
         U.del_dlc = false;
         U.del_n = 0;
         int at = nsd_is_name(U.plan.base_path) ? find_game(res.id) : -1;
         bool keep = at >= 0 && nsd_has_missing_addon(U.plan.base_path, &U.lib.games[at]);
-        if (keep) snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), "\n\nThe .nsd stays on the SD card.");
+        if (keep) snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), tr("\n\nThe .nsd stays on the SD card."));
         for (int k = -1; k < U.conv_used_updates_n; k++) {
             const char *path = k >= 0 ? U.conv_used_updates[k] : keep ? "" : U.plan.base_path;
             int64_t sz = 0;
@@ -2303,7 +2292,7 @@ static void run_action(void) {
         U.dlg = DLG_CONFIRM;
         U.act = ACT_DELETE_DUMPS;
         U.dlg_color = C_ACCENT;
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%s\n\n%s\n\nDelete the dump%s to free %s?", head, extra,
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s\n\n%s\n\nDelete the dump%s to free %s?"), head, extra,
                  ndel == 1 ? "" : "s", freed);
         return;
     }
@@ -2316,27 +2305,25 @@ static void run_action(void) {
             }
         reload();
         if (U.sel[TAB_CONVERT] >= U.nsp_count) U.sel[TAB_CONVERT] = U.nsp_count ? U.nsp_count - 1 : 0;
-        message(C_ACCENT, "Dumps deleted", "Deleted %d file%s. %s", done, done == 1 ? "" : "s",
-                U.del_dlc ? "The DLC stays in the game." : "The game stays in the library.");
+        message(C_ACCENT, tr("Dumps deleted"), tr("Deleted %d file%s. %s"), done, done == 1 ? "" : "s",
+                U.del_dlc ? tr("The DLC stays in the game.") : tr("The game stays in the library."));
         break;
     }
     case ACT_ADD_HOST: {
         AppEntry app = U.apps[U.act_arg];
         char name[64];
-        snprintf(name, sizeof(name), "%s", app.name[0] ? app.name : "The game");
+        snprintf(name, sizeof(name), "%s", app.name[0] ? app.name : tr("The game"));
         bool ok = lib_host_add(L, app.id, app.name, err, sizeof(err));
         reload();
         if (ok) {
             int hi = hosts_find(&L->hs, app.id);
             if (hi >= 0 && !L->hs.list[hi].npdm)
-                message(C_WARN, "Host added", "%s is a host now, but its permissions couldn't be read from the "
-                        "console. If it's on a game card, put the card in. If it's archived, download it again. Then "
-                        "close SeedSwap and open it again.", name);
+                message(C_WARN, tr("Host added"), tr("%s is a host now, but its permissions couldn't be read from the " "console. If it's on a game card, put the card in. If it's archived, download it again. Then "
+                        "close SeedSwap and open it again."), name);
             else
-                message(C_ACCENT, "Host added", "%s is a host now. If the play user has no save in it yet, start it once "
-                        "first.", name);
+                message(C_ACCENT, tr("Host added"), tr("%s is a host now. If the play user has no save in it yet, start it once " "first."), name);
         } else {
-            message(C_BAD, "Not set up", "%s", err);
+            message(C_BAD, tr("Not set up"), "%s", err);
         }
         break;
     }
@@ -2345,8 +2332,8 @@ static void run_action(void) {
         snprintf(name, sizeof(name), "%s", L->hs.list[U.act_arg].name);
         bool ok = lib_host_forget(L, U.act_arg, err, sizeof(err));
         reload();
-        if (ok) message(C_ACCENT, "Host removed", "%s is no longer a host.", name);
-        else message(C_BAD, "Not removed", "%s", err);
+        if (ok) message(C_ACCENT, tr("Host removed"), tr("%s is no longer a host."), name);
+        else message(C_BAD, tr("Not removed"), "%s", err);
         break;
     }
     case ACT_PICK_SIGNATURE:
@@ -2355,21 +2342,21 @@ static void run_action(void) {
     case ACT_REMOVE_SIGNATURE: {
         const Signature *s = &U.sigs[U.act_arg];
         if (hosts_signature_remove(s, err, sizeof(err)))
-            message(C_ACCENT, "Signature removed", "SeedSwap deleted the signature of %s.", s->name);
-        else message(C_BAD, "Not removed", "%s", err);
+            message(C_ACCENT, tr("Signature removed"), tr("SeedSwap deleted the signature of %s."), s->name);
+        else message(C_BAD, tr("Not removed"), "%s", err);
         break;
     }
     case ACT_MOVE: {
         char name[128], host[64];
         snprintf(name, sizeof(name), "%s", L->games[U.act_arg].name);
         snprintf(host, sizeof(host), "%s", lib_host(L)->name);
-        begin_progress("Moving the game");
+        begin_progress(tr("Moving the game"));
         bool ok = lib_move(L, U.act_arg, progress_cb, err, sizeof(err));
         char note[260];
         snprintf(note, sizeof(note), "%s%s", L->switch_note[0] ? "\n\n" : "", L->switch_note);
         reload();
-        if (ok) message(C_ACCENT, "Moved", "%s is in %s now, with its save. %s%s", name, host, when_text(), note);
-        else message(C_BAD, "Move failed", "%s", err);
+        if (ok) message(C_ACCENT, tr("Moved"), tr("%s is in %s now, with its save. %s%s"), name, host, when_text(), note);
+        else message(C_BAD, tr("Move failed"), "%s", err);
         break;
     }
     case ACT_SET_USER: {
@@ -2377,10 +2364,9 @@ static void run_action(void) {
         bool ok = users_set_play(L, &row, err, sizeof(err));
         reload();
         if (ok)
-            message(C_ACCENT, "Play user set", "Games now run on %s.%s", row.name,
-                    U.lib.play_user_has_save ? "" : "\n\nStart the host game on this user once before switching games. "
-                                                     "Don't have it? Pick another host in Library (-).");
-        else message(C_BAD, "Not changed", "%s", err);
+            message(C_ACCENT, tr("Play user set"), tr("Games now run on %s.%s"), row.name,
+                    U.lib.play_user_has_save ? "" : tr("\n\nStart the host game on this user once before switching games. " "Don't have it? Pick another host in Library (-)."));
+        else message(C_BAD, tr("Not changed"), "%s", err);
         break;
     }
     default: U.dlg = DLG_NONE;
@@ -2391,7 +2377,7 @@ static void run_action(void) {
 static void open_users_at(const char *keep) {
     U.user_count = users_rows(&U.lib, U.users, USERS_MAX);
     if (!U.user_count) {
-        message(C_WARN, "No users to pick from", "Start %s once on the user you want to play on, then come back here.",
+        message(C_WARN, tr("No users to pick from"), tr("Start %s once on the user you want to play on, then come back here."),
                 lib_host(&U.lib)->name);
         return;
     }
@@ -2403,7 +2389,7 @@ static void open_users_at(const char *keep) {
     if (U.user_sel < 0) U.user_sel = 0;
     U.dlg = DLG_USERS;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Play user");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Play user"));
 }
 
 static void open_users(void) { open_users_at(""); }
@@ -2415,9 +2401,8 @@ static void users_choose(void) {
     U.act_arg = U.user_sel;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Play on %s?", u->name);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "Games will run on %s, each with its own save. Its save is backed up "
-             "before every switch.", u->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Play on %s?"), u->name);
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Games will run on %s, each with its own save. Its save is backed up " "before every switch."), u->name);
 }
 
 static void users_keep_out(void) {
@@ -2425,7 +2410,7 @@ static void users_keep_out(void) {
     UserRow row = U.users[U.user_sel];
     snprintf(keep, sizeof(keep), "%s", row.hex);
     if (!users_toggle_kept_out(&U.lib, &row, err, sizeof(err))) {
-        message(C_WARN, "Not changed", "%s", err);
+        message(C_WARN, tr("Not changed"), "%s", err);
         return;
     }
     reload();
@@ -2440,7 +2425,7 @@ static void draw_header(void) {
     int x = 92 + gfx_text(FONT_HEAD, 92, ty, C_TEXT, "SeedSwap");
     gfx_text(FONT_SMALL, x + 12, ty + font_faces[FONT_HEAD].ascent - font_faces[FONT_SMALL].ascent, C_FAINT,
              "v" SEEDSWAP_VERSION);
-    const char *who = L->play_user_set ? L->play_user_name : "No play user";
+    const char *who = L->play_user_set ? L->play_user_name : tr("No play user");
     int nw = gfx_text_width(FONT_BODY, who), nx = EDGE_X + EDGE_W - 14 - nw;
     gfx_text(FONT_BODY, nx, (HEAD_Y - gfx_line_height(FONT_BODY)) / 2 + 2, L->play_user_set ? C_TEXT : C_WARN, who);
     static const Color tones[] = {HEX(0x3d6f7a), HEX(0x4d5b8a), HEX(0x7a4e6b), HEX(0x80643a), HEX(0x3f6b55), HEX(0x6a4f8c)};
@@ -2467,11 +2452,11 @@ static void draw_sidebar(const char *status, Color sc) {
     y += 6;
     gfx_fill((Rect){SIDE_X, y, SIDE_W, 1}, C_LINE);
     y += 18;
-    gfx_text(FONT_SMALL, SIDE_X + 20, y, C_DIM, "Host");
+    gfx_text(FONT_SMALL, SIDE_X + 20, y, C_DIM, tr("Host"));
     y += gfx_line_height(FONT_SMALL);
     y += gfx_text_wrap(FONT_BODY, SIDE_X + 20, y, SIDE_W - 22, 2, L->host_chosen ? C_TEXT : C_WARN,
 
-                       L->host_chosen ? lib_host(L)->name : "None yet");
+                       L->host_chosen ? lib_host(L)->name : tr("None yet"));
     if (status) {
         int w = SIDE_W - 8, h = notice_height(w, NULL, status), top = y + 18;
         if (top + h > LIST_Y + LIST_H - 8) h = LIST_Y + LIST_H - 8 - top;
@@ -2507,7 +2492,7 @@ static void draw_footer(const Hint *h, int n) {
     int cy = FOOT_Y + (SCREEN_H - FOOT_Y) / 2, ty = cy - gfx_line_height(FONT_BODY) / 2;
     char free_s[32], line[48];
     fmt_bytes(U.lib.sd_free, free_s, sizeof(free_s));
-    snprintf(line, sizeof(line), "%s free", free_s);
+    snprintf(line, sizeof(line), tr("%s free"), free_s);
     sd_icon(58, cy - 11);
     int x = 86 + gfx_text(FONT_BODY, 86, ty, C_TEXT, line);
     int hints = 0;
@@ -2528,10 +2513,10 @@ static void loader_status(const char **text, Color *c) {
     const Library *L = &U.lib;
     *text = NULL;
     *c = C_DIM;
-    if (L->journal_pending) { *text = "The last switch didn't finish. See the Log tab."; *c = C_BAD; }
-    else if (!L->hs.klfs_on && L->old_loader_gone) { *text = "Old loader removed. Restart the console."; *c = C_WARN; }
-    else if (!L->hs.klfs_on && L->old_loader) { *text = "Delete SD:/kaihen/s2_ml.lua and restart."; *c = C_WARN; }
-    else if (!L->hs.klfs_on) { *text = "kaiHEN's LayeredFS isn't on."; *c = C_WARN; }
+    if (L->journal_pending) { *text = tr("The last switch didn't finish. See the Log tab."); *c = C_BAD; }
+    else if (!L->hs.klfs_on && L->old_loader_gone) { *text = tr("Old loader removed. Restart the console."); *c = C_WARN; }
+    else if (!L->hs.klfs_on && L->old_loader) { *text = tr("Delete SD:/kaihen/s2_ml.lua and restart."); *c = C_WARN; }
+    else if (!L->hs.klfs_on) { *text = tr("kaiHEN's LayeredFS isn't on."); *c = C_WARN; }
 }
 
 static const char *when_text(void) { return when_text_for(true); }
@@ -2540,12 +2525,11 @@ static const char *when_text_for(bool hosted) {
     static char buf[200];
     const Library *L = &U.lib;
     if (!L->play_user_set)
-        snprintf(buf, sizeof(buf), "Choose who plays first: Saves tab, Y.");
+        snprintf(buf, sizeof(buf), tr("Choose who plays first: Saves tab, Y."));
     else if (hosted && lib_host_unguarded(L))
-        snprintf(buf, sizeof(buf), "Start %s on %s to play. Never on the launcher's user: the game would use its "
-                 "save.", lib_host(L)->name, L->play_user_name);
+        snprintf(buf, sizeof(buf), tr("Start %s on %s to play. Never on the launcher's user: the game would use its " "save."), lib_host(L)->name, L->play_user_name);
     else
-        snprintf(buf, sizeof(buf), "Start %s on %s to play.", lib_host(L)->name, L->play_user_name);
+        snprintf(buf, sizeof(buf), tr("Start %s on %s to play."), lib_host(L)->name, L->play_user_name);
     return buf;
 }
 
@@ -2561,8 +2545,8 @@ static void draw_library(void) {
         Rect r = {area.x, area.y + k * rowh, area.w, rowh};
         game_icon(g, (Rect){r.x + 14, r.y + 12, 64, 64}, false);
         int bx = r.x + r.w - 16;
-        const char *tag = g->active ? "Active" : !g->builtin && g->host >= 0 ? "Other host"
-                        : !g->builtin && !g->parked ? "No files" : NULL;
+        const char *tag = g->active ? tr("Active") : !g->builtin && g->host >= 0 ? tr("Other host")
+                        : !g->builtin && !g->parked ? tr("No files") : NULL;
         if (tag) {
             bx -= gfx_text_width(FONT_SMALL, tag) + 22;
             pill(bx, r.y + 14, tag, g->active ? C_ACCENT : g->host >= 0 ? C_PANEL2 : tint(C_BAD, 50),
@@ -2574,7 +2558,7 @@ static void draw_library(void) {
         const char *st;
         Color sc;
         status_style(g, &st, &sc);
-        snprintf(sub, sizeof(sub), "%s%s%s", g->publisher[0] ? g->publisher : (g->builtin ? "" : "Unknown publisher"),
+        snprintf(sub, sizeof(sub), "%s%s%s", g->publisher[0] ? g->publisher : (g->builtin ? "" : tr("Unknown publisher")),
                  g->version[0] ? "  \xe2\x80\xa2  " : "", g->version);
         gfx_circle(r.x + 99, r.y + 60, 5, sc);
         gfx_text_ellipsis(FONT_SMALL, r.x + 112, r.y + 48, r.w - 128, C_DIM, sub[0] ? sub : st);
@@ -2585,9 +2569,9 @@ static void draw_library(void) {
     panel(d);
     if (!L->count) {
         if (!L->host_chosen) {
-            gfx_text(FONT_BODY_BOLD, d.x + 28, d.y + 28, C_TEXT, "No host yet");
+            gfx_text(FONT_BODY_BOLD, d.x + 28, d.y + 28, C_TEXT, tr("No host yet"));
             gfx_text_wrap(FONT_SMALL, d.x + 28, d.y + 64, d.w - 56, 6, C_DIM,
-                          "Your games run as an installed game, the host. Press - to pick one.");
+                          tr("Your games run as an installed game, the host. Press - to pick one."));
         }
         return;
     }
@@ -2596,7 +2580,7 @@ static void draw_library(void) {
     int tx = d.x + 168, tw = d.w - 188;
     int y = d.y + 20;
     y += gfx_text_wrap(FONT_TITLE, tx, y, tw, 2, C_TEXT, g->name);
-    gfx_text_ellipsis(FONT_BODY, tx, y + 2, tw, C_DIM, g->publisher[0] ? g->publisher : "Publisher unknown");
+    gfx_text_ellipsis(FONT_BODY, tx, y + 2, tw, C_DIM, g->publisher[0] ? g->publisher : tr("Publisher unknown"));
     y += gfx_line_height(FONT_BODY) + 12;
     const char *st;
     Color sc;
@@ -2604,28 +2588,28 @@ static void draw_library(void) {
     int px = tx;
     px += pill(px, y, st, tint(sc, 45), sc) + 8;
     const Host *gh = lib_game_host(L, g);
-    if (g->active) pill(px, y, "Active", C_ACCENT, C_ACCENT_DK);
+    if (g->active) pill(px, y, tr("Active"), C_ACCENT, C_ACCENT_DK);
     else if (gh && !g->builtin) {
         char in[80];
-        snprintf(in, sizeof(in), "In %s", gh->name);
+        snprintf(in, sizeof(in), tr("In %s"), gh->name);
         pill(px, y, in, C_PANEL2, C_DIM);
-    } else if (g->parked) pill(px, y, "On SD card", C_PANEL2, C_DIM);
+    } else if (g->parked) pill(px, y, tr("On SD card"), C_PANEL2, C_DIM);
 
     char v[160], a[32], b[32];
     int fy = y + 28 + 18 > d.y + 166 ? y + 28 + 18 : d.y + 166, fx = d.x + 20, fw = d.w - 40;
-    if (g->builtin) snprintf(v, sizeof(v), "Installed on the console");
+    if (g->builtin) snprintf(v, sizeof(v), tr("Installed on the console"));
     else if (g->romfs_size >= 0) {
         fmt_bytes(g->romfs_size + (g->exefs_size > 0 ? g->exefs_size : 0), a, sizeof(a));
         snprintf(v, sizeof(v), "%s", a);
-    } else snprintf(v, sizeof(v), "Files not on the SD card");
-    info_row(fx, fy, fw, "Game files", v, g->builtin || gh || g->parked ? C_TEXT : C_BAD);
+    } else snprintf(v, sizeof(v), tr("Files not on the SD card"));
+    info_row(fx, fy, fw, tr("Game files"), v, g->builtin || gh || g->parked ? C_TEXT : C_BAD);
     fy += INFO_H;
-    if (g->active || (gh && !g->builtin)) snprintf(v, sizeof(v), "In use by %s", L->play_user_name);
+    if (g->active || (gh && !g->builtin)) snprintf(v, sizeof(v), tr("In use by %s"), L->play_user_name);
     else if (g->slot) {
         fmt_bytes(g->slot_stats.bytes, b, sizeof(b));
-        snprintf(v, sizeof(v), "Kept (%s)", b);
-    } else snprintf(v, sizeof(v), "None yet");
-    info_row(fx, fy, fw, "Save", v, g->slot || g->active || gh ? C_TEXT : C_DIM);
+        snprintf(v, sizeof(v), tr("Kept (%s)"), b);
+    } else snprintf(v, sizeof(v), tr("None yet"));
+    info_row(fx, fy, fw, tr("Save"), v, g->slot || g->active || gh ? C_TEXT : C_DIM);
     fy += INFO_H;
     if (g->title_id) {
         char num[40] = "";
@@ -2633,30 +2617,30 @@ static void draw_library(void) {
             snprintf(num, sizeof(num), " (%lld)", (long long)g->version_code);
         snprintf(v, sizeof(v), "%016llX%s%s%s", (unsigned long long)g->title_id, g->version[0] ? "  \xe2\x80\xa2  " : "",
                  g->version, g->version[0] ? num : "");
-        info_row(fx, fy, fw, "Title ID", v, C_TEXT);
+        info_row(fx, fy, fw, tr("Title ID"), v, C_TEXT);
         fy += INFO_H;
     }
     if (g->added[0]) {
         if (g->prev_version[0])
-            snprintf(v, sizeof(v), "%s, was %s%s%s", g->added, g->prev_version, g->source[0] ? ", from " : "", g->source);
-        else snprintf(v, sizeof(v), "%s%s%s", g->added, g->source[0] ? " from " : "", g->source);
-        info_row(fx, fy, fw, g->prev_version[0] ? "Updated" : "Added", v, C_TEXT);
+            snprintf(v, sizeof(v), tr("%s, was %s%s%s"), g->added, g->prev_version, g->source[0] ? tr(", from ") : "", g->source);
+        else snprintf(v, sizeof(v), "%s%s%s", g->added, g->source[0] ? tr(" from ") : "", g->source);
+        info_row(fx, fy, fw, g->prev_version[0] ? tr("Updated") : tr("Added"), v, C_TEXT);
         fy += INFO_H;
     }
     if (!g->builtin && !g->unknown && (gh || g->parked)) {
         Color cc = C_DIM;
         compat_text(g, v, sizeof(v), &cc);
-        info_row(fx, fy, fw, "Patches", v, cc);
+        info_row(fx, fy, fw, tr("Patches"), v, cc);
         fy += INFO_H;
     }
     if (g->dlc && g->dlc[0]) {
-        if (dlc_count(g) > 3) snprintf(v, sizeof(v), "%d add-ons built in", dlc_count(g));
-        else snprintf(v, sizeof(v), "%s built in", g->dlc_names[0] ? g->dlc_names : g->dlc);
+        if (dlc_count(g) > 3) snprintf(v, sizeof(v), tr("%d add-ons built in"), dlc_count(g));
+        else snprintf(v, sizeof(v), tr("%s built in"), g->dlc_names[0] ? g->dlc_names : g->dlc);
         info_row(fx, fy, fw, "DLC", v, C_GOOD);
         fy += INFO_H;
     }
     if (g->has_compat_words) {
-        info_row(fx, fy, fw, "Settings", "Nintendo's for this game", C_TEXT);
+        info_row(fx, fy, fw, tr("Settings"), tr("Nintendo's for this game"), C_TEXT);
         fy += INFO_H;
     }
     Rect act = {d.x + 20, d.y + d.h - 80, d.w - 40, 60};
@@ -2667,17 +2651,17 @@ static void draw_library(void) {
     bool elsewhere = gh && !g->builtin && L->host_chosen && g->host != L->host;
     const char *mwhy = elsewhere ? lib_move_blocker(L, U.sel[TAB_LIBRARY]) : NULL;
     if (g->unknown) {
-        ntitle = "Not in the library", nbody = "Press A to say which game it is, or add it as a new one.";
+        ntitle = tr("Not in the library"), nbody = tr("Press A to say which game it is, or add it as a new one.");
         ncol = C_WARN;
     } else if (g->active) {
         snprintf(nb, sizeof(nb), "%s", when_text());
-        ntitle = "Active game", nbody = nb;
+        ntitle = tr("Active game"), nbody = nb;
     } else if (elsewhere) {
-        snprintf(mt, sizeof(mt), "In %s", gh->name);
-        snprintf(nb, sizeof(nb), "%s", mwhy ? mwhy : "Press A to move it here, with its save.");
+        snprintf(mt, sizeof(mt), tr("In %s"), gh->name);
+        snprintf(nb, sizeof(nb), "%s", mwhy ? mwhy : tr("Press A to move it here, with its save."));
         ntitle = mt, nbody = nb, ncol = mwhy ? C_WARN : C_INFO;
     } else if (why) {
-        ntitle = "Can't switch yet", nbody = why, ncol = C_WARN;
+        ntitle = tr("Can't switch yet"), nbody = why, ncol = C_WARN;
     }
     int act_top = nbody ? act.y + act.h - notice_height(act.w, ntitle, nbody) : act.y;
     int note_lines = (act_top - 10 - (fy + 6)) / gfx_line_height(FONT_SMALL);
@@ -2686,7 +2670,7 @@ static void draw_library(void) {
         notice_bottom(act.x, act.y + act.h, act.w, ncol, ntitle, nbody);
     } else {
         gfx_round(act, act.h / 2, C_ACCENT);
-        snprintf(v, sizeof(v), "Switch to %s", g->name);
+        snprintf(v, sizeof(v), tr("Switch to %s"), g->name);
         int w = glyph_w("A") + 12 + gfx_text_width(FONT_BODY_BOLD, v);
         if (w > act.w - 40) w = act.w - 40;
         int x = act.x + (act.w - w) / 2;
@@ -2702,9 +2686,9 @@ static void library_compat(void) {
     if (!L->count) return;
     int i = U.sel[TAB_LIBRARY];
     Game *g = &L->games[i];
-    if (g->builtin) { message(C_INFO, g->name, "The host game doesn't need patches."); return; }
+    if (g->builtin) { message(C_INFO, g->name, tr("The host game doesn't need patches.")); return; }
     if (g->unknown || !(g->host >= 0 || g->parked)) {
-        message(C_WARN, "No files to patch", "%s's files aren't on the SD card.", g->name);
+        message(C_WARN, tr("No files to patch"), tr("%s's files aren't on the SD card."), g->name);
         return;
     }
     if (g->compat.state == COMPAT_ST_APPLIED && g->compat.have_original) {
@@ -2712,15 +2696,14 @@ static void library_compat(void) {
         U.act = ACT_COMPAT_REVERT;
         U.act_arg = i;
         U.dlg_color = C_WARN;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Remove Nintendo's patches from %s?", g->name);
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "This puts back %s's files without its %d patch%s. Only useful for "
-                 "testing.", g->name, g->compat.changes, g->compat.changes == 1 ? "" : "es");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Remove Nintendo's patches from %s?"), g->name);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This puts back %s's files without its %d patch%s. Only useful for " "testing."), g->name, g->compat.changes, g->compat.changes == 1 ? "" : "es");
         return;
     }
     if (!L->patcher_present) {
         char err[200];
         if (!compat_ensure_patcher(false, err, sizeof(err))) {
-            message(C_WARN, "Can't get Nintendo's patcher", "SeedSwap copies it from the console's system. %s", err);
+            message(C_WARN, tr("Can't get Nintendo's patcher"), tr("SeedSwap copies it from the console's system. %s"), err);
             return;
         }
         L->patcher_present = true;
@@ -2736,7 +2719,7 @@ static void library_delete(void) {
     int i = U.sel[TAB_LIBRARY];
     const Game *g = &L->games[i];
     const char *why = lib_delete_blocker(L, i);
-    if (why) { message(C_WARN, "Can't delete it", "%s", why); return; }
+    if (why) { message(C_WARN, tr("Can't delete it"), "%s", why); return; }
     int64_t gb, sb;
     lib_delete_sizes(L, i, &gb, &sb);
     char gs[32], ss[32];
@@ -2747,13 +2730,12 @@ static void library_delete(void) {
     U.del_saves_offer = sb >= 0;
     U.del_saves = false;
     U.dlg_color = C_WARN;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Delete %s?", g->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Delete %s?"), g->name);
     if (sb >= 0) {
         fmt_bytes(sb, ss, sizeof(ss));
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "Its files (%s) are deleted from the SD card. A keeps its saves (%s), "
-                 "X deletes them too.", gs, ss);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Its files (%s) are deleted from the SD card. A keeps its saves (%s), " "X deletes them too."), gs, ss);
     } else {
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "Its files (%s) are deleted from the SD card.", gs);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Its files (%s) are deleted from the SD card."), gs);
     }
 }
 
@@ -2797,7 +2779,7 @@ static void open_hosts(void) {
     U.host_top = U.host_sel >= HOST_ROWS ? U.host_sel - HOST_ROWS + 1 : 0;
     U.dlg = DLG_HOSTS;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Hosts");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Hosts"));
 }
 
 static void add_host_confirm(int app) {
@@ -2808,24 +2790,21 @@ static void add_host_confirm(int app) {
     U.act_arg = app;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Use %s as a host?", a->name[0] ? a->name : hex);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "It still plays as itself until you put a game in it. No restart is "
-             "needed.%s", a->edition ? " It has a Switch 2 Edition: hold R while you start it and open SeedSwap from "
-             "there once, so SeedSwap knows which games it runs." : "");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Use %s as a host?"), a->name[0] ? a->name : hex);
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("It still plays as itself until you put a game in it. No restart is " "needed.%s"), a->edition ? tr(" It has a Switch 2 Edition: hold R while you start it and open SeedSwap from " "there once, so SeedSwap knows which games it runs.") : "");
 }
 
 static void remove_host_confirm(void) {
     if (!U.host_row_count || U.host_rows[U.host_sel].app) return;
     int i = U.host_rows[U.host_sel].i;
     const char *why = lib_host_forget_blocker(&U.lib, i);
-    if (why) { message(C_WARN, "Can't remove it", "%s", why); return; }
+    if (why) { message(C_WARN, tr("Can't remove it"), "%s", why); return; }
     U.act = ACT_REMOVE_HOST;
     U.act_arg = i;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_WARN;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Remove this host?");
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s\n\nThe game itself, its save and your library stay.\n\n"
-             "You can add it again while the game is on the console. If it's on a game card, put the card in first.", U.lib.hs.list[i].name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Remove this host?"));
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s\n\nThe game itself, its save and your library stay.\n\n" "You can add it again while the game is on the console. If it's on a game card, put the card in first."), U.lib.hs.list[i].name);
 }
 
 static void sigs_scroll(void) {
@@ -2845,21 +2824,21 @@ static void open_signatures(int sel) {
     sigs_scroll();
     U.dlg = DLG_SIGNATURES;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Signatures");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Signatures"));
 }
 
 static void hosts_show(void) {
     const Library *L = &U.lib;
     int i = U.sel[TAB_LIBRARY];
     if (i < L->count && !L->games[i].builtin && !L->games[i].unknown && L->games[i].title_id) {
-        begin_progress("Reading your installed games");
+        begin_progress(tr("Reading your installed games"));
         lib_learn_installed(L->games[i].title_id >> 56 != 0x04);
     }
     open_hosts();
 }
 
 static void signatures_read(void) {
-    begin_progress("Reading your installed games");
+    begin_progress(tr("Reading your installed games"));
     lib_learn_installed(false);
     lib_learn_installed(true);
     open_signatures(0);
@@ -2869,7 +2848,7 @@ static void signature_pick_set(void) {
     const Signature *s = &U.sigs[U.sig_sel];
     int top = U.sig_top;
     if (!hosts_signature_pick(s, !s->picked)) {
-        message(C_BAD, "Not picked", "SD:%s couldn't be written: %s", CONFIG_INI, vfs_last_error());
+        message(C_BAD, tr("Not picked"), tr("SD:%s couldn't be written: %s"), CONFIG_INI, vfs_last_error());
         return;
     }
     open_signatures(U.sig_sel);
@@ -2889,28 +2868,26 @@ static void signature_pick(void) {
     U.act_arg = U.sig_sel;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_WARN;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Pick %s?", s->name);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s\n\n%s is a better choice. It allows most games as they are.",
-             s->covers == COVERS_ITSELF ? "Its signature only allows that game itself."
-             : s->covers == COVERS_SOME ? "Its signature only allows some games."
-             : "Games it signs have to run under its ID. They start with a new save, mods for them don't load, and they "
-               "can't run from the library.", best->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Pick %s?"), s->name);
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s\n\n%s is a better choice. It allows most games as they are."),
+             s->covers == COVERS_ITSELF ? tr("Its signature only allows that game itself.")
+             : s->covers == COVERS_SOME ? tr("Its signature only allows some games.")
+             : tr("Games it signs have to run under its ID. They start with a new save, mods for them don't load, and they " "can't run from the library."), best->name);
 }
 
 static void remove_signature_confirm(void) {
     if (!U.sig_count) return;
     const Signature *s = &U.sigs[U.sig_sel];
     if (s->host[0]) {
-        message(C_WARN, "Can't remove it", "%s is a host and uses this signature. Remove the host first.", s->host);
+        message(C_WARN, tr("Can't remove it"), tr("%s is a host and uses this signature. Remove the host first."), s->host);
         return;
     }
     U.act = ACT_REMOVE_SIGNATURE;
     U.act_arg = U.sig_sel;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_WARN;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Remove this signature?");
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s\n\nGames already on HOME keep working.\n\nIf this game is still installed, "
-             "SeedSwap reads its signature again the next time you open Signatures.", s->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Remove this signature?"));
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s\n\nGames already on HOME keep working.\n\nIf this game is still installed, " "SeedSwap reads its signature again the next time you open Signatures."), s->name);
 }
 
 static void hosts_choose(void) {
@@ -2927,8 +2904,7 @@ static void hosts_choose(void) {
 }
 
 static void settings_note(const Game *g, const Host *H, const char *extra, char *out, size_t n) {
-    snprintf(out, n, "%s has Nintendo settings that %s doesn't (%s). %s gets them too. If it acts up, try another "
-             "host.\n\n", H->name, g->name, extra, g->name);
+    snprintf(out, n, tr("%s has Nintendo settings that %s doesn't (%s). %s gets them too. If it acts up, try another " "host.\n\n"), H->name, g->name, extra, g->name);
 }
 
 static void adopt_offer(int i) {
@@ -2938,10 +2914,9 @@ static void adopt_offer(int i) {
     U.act = ACT_ADOPT;
     U.act_arg = i;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Add this game to the library?");
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "SeedSwap doesn't know the game in %s's folder. This adds it to the "
-             "library as it is, with the save it has now, so you can switch games again.",
-             g->host >= 0 && g->host < L->hs.count ? L->hs.list[g->host].name : "the host");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Add this game to the library?"));
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("SeedSwap doesn't know the game in %s's folder. This adds it to the " "library as it is, with the save it has now, so you can switch games again."),
+             g->host >= 0 && g->host < L->hs.count ? L->hs.list[g->host].name : tr("the host"));
 }
 
 static void link_offer(int i) {
@@ -2965,7 +2940,7 @@ static void link_offer(int i) {
     U.link_top = 0;
     U.dlg = DLG_LINK;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game is this?");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game is this?"));
 }
 
 static void link_choose(void) {
@@ -2976,23 +2951,21 @@ static void link_choose(void) {
         return;
     }
     const Game *g = &L->games[i], *x = &L->games[U.link[U.link_sel - 1]];
-    const char *hn = g->host >= 0 && g->host < L->hs.count ? L->hs.list[g->host].name : "the host";
+    const char *hn = g->host >= 0 && g->host < L->hs.count ? L->hs.list[g->host].name : tr("the host");
     U.link_game = U.link[U.link_sel - 1];
     U.dlg = DLG_CONFIRM;
     U.act = ACT_LINK;
     U.act_arg = i;
     U.dlg_color = x->parked ? C_WARN : C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Is it %s?", x->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Is it %s?"), x->name);
     char size[24];
     fmt_bytes(x->romfs_size + x->exefs_size, size, sizeof(size));
     if (x->parked)
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%s has its own copy in the library too (%s). SeedSwap keeps the "
-                 "game in %s's folder as %s, with the save it has now, and deletes the copy in the library.%s", x->name,
-                 size, hn, x->name, x->slot ? " Its save in the library goes to the backups (Saves tab)." : "");
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s has its own copy in the library too (%s). SeedSwap keeps the " "game in %s's folder as %s, with the save it has now, and deletes the copy in the library.%s"), x->name,
+                 size, hn, x->name, x->slot ? tr(" Its save in the library goes to the backups (Saves tab).") : "");
     else
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "SeedSwap takes the game in %s's folder as %s, with the save it has "
-                 "now, so you can switch games again.%s", hn, x->name,
-                 x->slot ? " Its save in the library goes to the backups (Saves tab)." : "");
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("SeedSwap takes the game in %s's folder as %s, with the save it has " "now, so you can switch games again.%s"), hn, x->name,
+                 x->slot ? tr(" Its save in the library goes to the backups (Saves tab).") : "");
 }
 
 static void library_activate(void) {
@@ -3009,27 +2982,26 @@ static void library_activate(void) {
     const Host *other = !g->builtin ? lib_game_host(L, g) : NULL;
     if (other && L->host_chosen && g->host != L->host) {
         const char *mwhy = lib_move_blocker(L, i);
-        if (mwhy) { message(C_WARN, "Can't move it yet", "%s", mwhy); return; }
+        if (mwhy) { message(C_WARN, tr("Can't move it yet"), "%s", mwhy); return; }
         U.dlg = DLG_CONFIRM;
         U.act = ACT_MOVE;
         U.act_arg = i;
         char extra[120], note[300] = "";
         if (lib_host_adds_settings(g, lib_host(L), extra, sizeof(extra))) settings_note(g, lib_host(L), extra, note, sizeof(note));
         U.dlg_color = note[0] ? C_WARN : C_ACCENT;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Move %s to %s?", g->name, lib_host(L)->name);
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%sIts save moves with it. %s plays as itself again. Close both games "
-                 "first.", note, other->name);
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Move %s to %s?"), g->name, lib_host(L)->name);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%sIts save moves with it. %s plays as itself again. Close both games " "first."), note, other->name);
         return;
     }
-    if (why) { message(C_WARN, "Can't switch yet", "%s", why); return; }
+    if (why) { message(C_WARN, tr("Can't switch yet"), "%s", why); return; }
     int a = lib_active(L);
-    const char *from = a >= 0 ? L->games[a].name : "the current game";
+    const char *from = a >= 0 ? L->games[a].name : tr("the current game");
     char warn[820] = "", extra[120];
     if (!strcmp(g->status, "crashes") || !strcmp(g->status, "broken") || !strcmp(g->status, "partial")) {
         size_t nl = strlen(g->notes);
         bool dot = nl && (g->notes[nl - 1] == '.' || g->notes[nl - 1] == '!');
-        snprintf(warn, sizeof(warn), "%s %s on Seedsow. %s%s\n\n", g->name,
-                 g->status[0] == 'p' ? "only partly works" : "doesn't work", g->notes, nl && !dot ? "." : "");
+        snprintf(warn, sizeof(warn), tr("%s %s on Seedsow. %s%s\n\n"), g->name,
+                 g->status[0] == 'p' ? tr("only partly works") : tr("doesn't work"), g->notes, nl && !dot ? "." : "");
     }
     if (lib_host_adds_settings(g, lib_host(L), extra, sizeof(extra)))
         settings_note(g, lib_host(L), extra, warn + strlen(warn), sizeof(warn) - strlen(warn));
@@ -3037,21 +3009,20 @@ static void library_activate(void) {
     size_t npdm_n;
     if (lib_game_npdm(L, i, &npdm, &npdm_n)) {
         if (lib_host_problems(npdm, npdm_n, lib_host(L)) >= HOST_WONT_RUN)
-            snprintf(warn + strlen(warn), sizeof(warn) - strlen(warn), "%s doesn't have the permissions this game needs to "
-                     "start. Hosts (-) shows the best fit.\n\n", lib_host(L)->name);
+            snprintf(warn + strlen(warn), sizeof(warn) - strlen(warn), tr("%s doesn't have the permissions this game needs to " "start. Hosts (-) shows the best fit.\n\n"), lib_host(L)->name);
         free(npdm);
     }
     U.dlg = DLG_CONFIRM;
     U.act = ACT_SWITCH;
     U.act_arg = i;
     U.dlg_color = warn[0] ? C_WARN : C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Switch to %s?", g->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Switch to %s?"), g->name);
     if ((g->builtin || lib_self_hosted(L, g)) && (a < 0 || L->games[a].builtin || lib_self_hosted(L, &L->games[a])))
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%sBoth are %s, so the save stays as it is. %s", warn,
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%sBoth are %s, so the save stays as it is. %s"), warn,
                  lib_host(L)->name, when_text_for(!g->builtin));
     else
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%sYour save for %s is kept, and %s %s. %s", warn, from, g->name,
-                 g->slot ? "picks up where you left off" : "starts with a new save", when_text_for(!g->builtin));
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%sYour save for %s is kept, and %s %s. %s"), warn, from, g->name,
+                 g->slot ? tr("picks up where you left off") : tr("starts with a new save"), when_text_for(!g->builtin));
 }
 
 static int find_by_title(uint64_t tid) {
@@ -3095,7 +3066,7 @@ static void dlc_places(const NspInfo *n) {
 }
 
 static const char *dump_kind(const NspInfo *n) {
-    return n->with_update ? "Base game + update" : nsp_kind_name(n->kind);
+    return n->with_update ? tr("Base game + update") : nsp_kind_name(n->kind);
 }
 
 static void draw_convert(void) {
@@ -3104,10 +3075,9 @@ static void draw_convert(void) {
     Rect area = {LEFT_X, LIST_Y, LEFT_W, per * rowh};
     if (!U.nsp_count) {
         panel((Rect){area.x, area.y, area.w, LIST_H - 8});
-        gfx_text(FONT_BODY_BOLD, area.x + 28, area.y + 28, C_TEXT, "No game dumps found");
+        gfx_text(FONT_BODY_BOLD, area.x + 28, area.y + 28, C_TEXT, tr("No game dumps found"));
         char hint[220];
-        snprintf(hint, sizeof(hint), "Put your dumps (.nsp, .nsz, .xci, .xcz, .nup or .nsd) in SD:%s or the root of the SD "
-                 "card, then press Y.", NSP_DIR);
+        snprintf(hint, sizeof(hint), tr("Put your dumps (.nsp, .nsz, .xci, .xcz, .nup or .nsd) in SD:%s or the root of the SD " "card, then press Y."), NSP_DIR);
         gfx_text_wrap(FONT_SMALL, area.x + 28, area.y + 64, area.w - 56, 6, C_DIM, hint);
     }
     list_rows(area, rowh, U.scroll[TAB_CONVERT], U.nsp_count, per, U.sel[TAB_CONVERT]);
@@ -3139,27 +3109,27 @@ static void draw_convert(void) {
         gfx_text_ellipsis(FONT_SMALL, x, y, w, C_FAINT, n->path);
         y += 36;
         snprintf(v, sizeof(v), "%s (%s)", dump_kind(n), n->container);
-        info_row(x, y, w, "Content", v, C_TEXT);
+        info_row(x, y, w, tr("Content"), v, C_TEXT);
         y += INFO_H;
         int app_count = n->ok && n->kind != NSP_DLC ? dump_app_count(n) : 0;
         if (app_count > 1) {
-            snprintf(v, sizeof(v), app_count < NSP_APP_MAX ? "%d in this dump" : "%d or more in this dump", app_count);
-            info_row(x, y, w, "Games", v, C_TEXT);
+            snprintf(v, sizeof(v), app_count < NSP_APP_MAX ? tr("%d in this dump") : tr("%d or more in this dump"), app_count);
+            info_row(x, y, w, tr("Games"), v, C_TEXT);
         } else {
             if (app_count == 1) snprintf(v, sizeof(v), "%016llX", (unsigned long long)n->app_ids[0]);
             else if (n->title_id) snprintf(v, sizeof(v), "%016llX", (unsigned long long)n->title_id);
-            else snprintf(v, sizeof(v), "unknown");
-            info_row(x, y, w, "Title ID", v, C_TEXT);
+            else snprintf(v, sizeof(v), tr("unknown"));
+            info_row(x, y, w, tr("Title ID"), v, C_TEXT);
         }
         y += INFO_H;
         fmt_bytes(n->size, sz, sizeof(sz));
-        if (n->ok && nup_is_name(n->path)) snprintf(v, sizeof(v), "%s, game files", sz);
-        else if (n->ok && nsd_is_name(n->path)) snprintf(v, sizeof(v), "%s, %d contents", sz, n->ncas);
-        else if (n->ok && !n->files) snprintf(v, sizeof(v), "%s, cartridge image", sz);
-        else if (n->ok) snprintf(v, sizeof(v), "%s, %d NCA%s%s%s", sz, n->ncas, n->ncas == 1 ? "" : "s", n->ticket ? ", ticket" : ", no ticket",
-                            n->cnmt ? "" : ", no CNMT");
-        else snprintf(v, sizeof(v), "%s: %s", sz, n->err[0] ? n->err : "not read");
-        info_row(x, y, w, "Package", v, n->ok ? C_TEXT : C_BAD);
+        if (n->ok && nup_is_name(n->path)) snprintf(v, sizeof(v), tr("%s, game files"), sz);
+        else if (n->ok && nsd_is_name(n->path)) snprintf(v, sizeof(v), tr("%s, %d contents"), sz, n->ncas);
+        else if (n->ok && !n->files) snprintf(v, sizeof(v), tr("%s, cartridge image"), sz);
+        else if (n->ok) snprintf(v, sizeof(v), tr("%s, %d NCA%s%s%s"), sz, n->ncas, n->ncas == 1 ? "" : "s", n->ticket ? tr(", ticket") : tr(", no ticket"),
+                            n->cnmt ? "" : tr(", no CNMT"));
+        else snprintf(v, sizeof(v), "%s: %s", sz, n->err[0] ? n->err : tr("not read"));
+        info_row(x, y, w, tr("Package"), v, n->ok ? C_TEXT : C_BAD);
         y += INFO_H;
         int gi = n->title_id && n->kind != NSP_DLC ? find_by_title(nsp_base_id(n->title_id)) : -1;
         Color lc = gi >= 0 ? C_GOOD : C_DIM;
@@ -3168,54 +3138,54 @@ static void draw_convert(void) {
             dlc_places(n);
             for (int i = 0; i < U.place_n; i++) has += dlc_place_has(&U.places[i], n->title_id);
             lc = has ? C_GOOD : C_DIM;
-            if (!U.place_n) snprintf(v, sizeof(v), "Its game isn't in the library");
+            if (!U.place_n) snprintf(v, sizeof(v), tr("Its game isn't in the library"));
             else if (U.place_n == 1)
-                snprintf(v, sizeof(v), "%s: %s", dlc_place_name(&U.places[0]), has ? "added" : "not added yet");
-            else if (has) snprintf(v, sizeof(v), "Added to %d of its %d copies", has, U.place_n);
-            else snprintf(v, sizeof(v), "Not added yet (%d copies)", U.place_n);
+                snprintf(v, sizeof(v), "%s: %s", dlc_place_name(&U.places[0]), has ? tr("added") : tr("not added yet"));
+            else if (has) snprintf(v, sizeof(v), tr("Added to %d of its %d copies"), has, U.place_n);
+            else snprintf(v, sizeof(v), tr("Not added yet (%d copies)"), U.place_n);
         } else if (gi >= 0) {
             const Game *lg = &U.lib.games[gi];
-            const char *have = lg->version[0] ? lg->version : "version unknown";
+            const char *have = lg->version[0] ? lg->version : tr("version unknown");
             switch (lib_version_relation(lg, version_code_from_text(n->version))) {
-            case VER_NEWER: snprintf(v, sizeof(v), "Newer than your %s", have); break;
-            case VER_SAME: snprintf(v, sizeof(v), "Same as your %s", have); break;
+            case VER_NEWER: snprintf(v, sizeof(v), tr("Newer than your %s"), have); break;
+            case VER_SAME: snprintf(v, sizeof(v), tr("Same as your %s"), have); break;
             case VER_OLDER:
-                snprintf(v, sizeof(v), "Older than your %s", have);
+                snprintf(v, sizeof(v), tr("Older than your %s"), have);
                 lc = C_WARN;
                 break;
-            default: snprintf(v, sizeof(v), "In the library (%s)", have); break;
+            default: snprintf(v, sizeof(v), tr("In the library (%s)"), have); break;
             }
-        } else if (n->kind == NSP_BASE) snprintf(v, sizeof(v), "Not in the library yet");
-        else snprintf(v, sizeof(v), "Its game isn't in the library");
-        info_row(x, y, w, "Library", v, lc);
+        } else if (n->kind == NSP_BASE) snprintf(v, sizeof(v), tr("Not in the library yet"));
+        else snprintf(v, sizeof(v), tr("Its game isn't in the library"));
+        info_row(x, y, w, tr("Library"), v, lc);
         y += INFO_H;
     } else {
-        gfx_text(FONT_TITLE, x, y, C_TEXT, "Add games");
+        gfx_text(FONT_TITLE, x, y, C_TEXT, tr("Add games"));
         y += 60;
     }
-    snprintf(v, sizeof(v), "%s", U.keys_path[0] ? U.keys_path : "not found (SD:/switch/prod.keys)");
+    snprintf(v, sizeof(v), "%s", U.keys_path[0] ? U.keys_path : tr("not found (SD:/switch/prod.keys)"));
     info_row(x, y, w, "prod.keys", v, U.keys_path[0] ? C_GOOD : C_WARN);
     y += INFO_H;
-    info_row(x, y, w, "title.keys", U.title_keys ? U.title_keys : "not found (SD:/switch/title.keys)",
+    info_row(x, y, w, "title.keys", U.title_keys ? U.title_keys : tr("not found (SD:/switch/title.keys)"),
              U.title_keys ? C_GOOD : C_DIM);
     const NspInfo *sel = U.nsp_count ? &U.nsps[U.sel[TAB_CONVERT]] : NULL;
     if (sel && sel->kind == NSP_DLC)
         notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_WARN, "DLC",
-               "Press A to add this DLC to its game. Press A again to remove it.");
+               tr("Press A to add this DLC to its game. Press A again to remove it."));
     else if (sel && sel->kind == NSP_UPDATE)
-        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_INFO, "Update",
-               "Press A to update the game. The base game's dump has to be on the SD card too. Your save is kept.");
+        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_INFO, tr("Update"),
+               tr("Press A to update the game. The base game's dump has to be on the SD card too. Your save is kept."));
     else if (sel && sel->addons)
-        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, "Game with DLC",
-               sel->with_update ? "Press A to add this game to the library. The update and DLC in the file are included."
-                                : "Press A to add this game to the library. The DLC in the file is included.");
+        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, tr("Game with DLC"),
+               sel->with_update ? tr("Press A to add this game to the library. The update and DLC in the file are included.")
+                                : tr("Press A to add this game to the library. The DLC in the file is included."));
     else if (sel && (nup_is_name(sel->path) || nsd_is_name(sel->path)))
-        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, "Game",
-               sel->with_update ? "Press A to add this game to the library. The update in the file is included."
-                                : "Press A to add this game to the library.");
+        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, tr("Game"),
+               sel->with_update ? tr("Press A to add this game to the library. The update in the file is included.")
+                                : tr("Press A to add this game to the library."));
     else
-        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, "Game",
-               "Press A to add this game to the library. An update for it on the SD card is included.");
+        notice_bottom(d.x + 20, d.y + d.h - 20, d.w - 40, C_GOOD, tr("Game"),
+               tr("Press A to add this game to the library. An update for it on the SD card is included."));
 }
 
 static void convert_confirm(int k);
@@ -3279,7 +3249,7 @@ static int pkg_patch_for_app(const char *path, uint64_t app_id, uint32_t *versio
     char computed_err[400] = "";
     char *keys = keys_read(U.keys_path);
     if (!keys) {
-        snprintf(computed_err, sizeof(computed_err), "prod.keys is missing: %s cannot be read.", path);
+        snprintf(computed_err, sizeof(computed_err), tr("prod.keys is missing: %s cannot be read."), path);
         r = -1;
     } else {
         VfsFile *f = vfs_open(VFS_SD, path, false);
@@ -3348,7 +3318,7 @@ static void plan_newer_update(const NspInfo *base, int app_idx) {
         if (!pr) continue;
         if (U.plan.has_update && pv <= U.plan.update_version) continue;
         char e[400];
-        progress_cb(-1, "Looking at another update on the card");
+        progress_cb(-1, tr("Looking at another update on the card"));
         if (convert_plan(&U.lib, base->path, o->path, U.keys_path, app_idx, &alt, e, sizeof(e)) && alt.has_update &&
             (!U.plan.has_update || alt.update_version > U.plan.update_version))
             U.plan = alt;
@@ -3438,7 +3408,7 @@ static int update_path_for_app(uint64_t app_id, const char *base, char *out, siz
             snprintf(out, outn, "%s", o->path);
         }
     }
-    if (unreadable && !have && errn) snprintf(err, errn, "Its update can't be read: %s", first_err);
+    if (unreadable && !have && errn) snprintf(err, errn, tr("Its update can't be read: %s"), first_err);
     return have ? 1 : unreadable ? -1 : 0;
 }
 
@@ -3457,9 +3427,9 @@ static bool app_pick_maybe(int ctx, const char *base_path, const char *update_pa
     U.dlg = DLG_APP_PICK;
     U.dlg_color = C_ACCENT;
     if (U.app_pick_total > U.app_pick_n)
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game? (first %d of %d)", U.app_pick_n, U.app_pick_total);
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game? (first %d of %d)"), U.app_pick_n, U.app_pick_total);
     else
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game?");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game?"));
     return true;
 }
 
@@ -3509,7 +3479,7 @@ static void convert_queue_next(void) {
             return;
         }
     }
-    begin_progress("Reading the dumps");
+    begin_progress(tr("Reading the dumps"));
     bool ok = convert_plan(&U.lib, U.app_base, upd, U.keys_path, app_idx, &U.plan, err, sizeof(err));
     if (!ok && upd && convert_update_mismatch() && !convert_update_unreadable()) {
         app_log("convert: application %d update %s could not be used; retrying base only", app_idx, upd);
@@ -3527,7 +3497,7 @@ static void convert_queue_next(void) {
         U.dlg = DLG_CHOOSE;
         U.dlg_color = C_ACCENT;
         U.choose_sel = 0;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game?");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game?"));
         return;
     }
     convert_confirm(0);
@@ -3536,7 +3506,7 @@ static void convert_queue_next(void) {
 static bool find_base_dump(const NspInfo *n, const NspInfo **base_out) {
     uint64_t want = nsp_base_id(n->title_id);
     bool found = false;
-    begin_progress("Looking for the base game");
+    begin_progress(tr("Looking for the base game"));
     for (int i = 0; i < U.nsp_count && !found; i++) {
         NspInfo *o = &U.nsps[i];
         if (!o->inspected) nsp_inspect(o);
@@ -3556,12 +3526,12 @@ static void convert_dumps(const NspInfo *n) {
     if (nup_is_name(n->path)) {
         char err[400];
         U.conv_used_updates_n = 0;
-        begin_progress("Reading the dump");
+        begin_progress(tr("Reading the dump"));
         progress_cb(-1, n->name[0] ? n->name : n->file);
         bool ok = convert_plan(&U.lib, n->path, NULL, U.keys_path, 0, &U.plan, err, sizeof(err));
         U.dlg = DLG_NONE;
         if (!ok) {
-            message(C_BAD, "The dump cannot be used", "%s", err);
+            message(C_BAD, tr("The dump cannot be used"), "%s", err);
             return;
         }
         U.allow_older = false;
@@ -3569,21 +3539,20 @@ static void convert_dumps(const NspInfo *n) {
         return;
     }
     if (!U.keys_path[0]) {
-        message(C_WARN, "prod.keys is missing", "Put your console's prod.keys at SD:/switch/prod.keys.");
+        message(C_WARN, tr("prod.keys is missing"), tr("Put your console's prod.keys at SD:/switch/prod.keys."));
         return;
     }
     const NspInfo *base, *update;
     char err[400];
     if (!pick_dumps(n, &base, &update)) {
         if (!U.keys_path[0] || !find_base_dump(n, &base)) {
-            message(C_WARN, "Base game needed", "%s is an update. Put the base game's dump (%016llX) on the SD card "
-                    "too.", n->name, (unsigned long long)nsp_base_id(n->title_id));
+            message(C_WARN, tr("Base game needed"), tr("%s is an update. Put the base game's dump (%016llX) on the SD card " "too."), n->name, (unsigned long long)nsp_base_id(n->title_id));
             return;
         }
         update = base == n ? NULL : n;
     }
-    begin_progress("Reading the dumps");
-    progress_cb(-1, update ? "The base game and its update" : "The base game");
+    begin_progress(tr("Reading the dumps"));
+    progress_cb(-1, update ? tr("The base game and its update") : tr("The base game"));
     U.conv_used_updates_n = 0;
     if (app_pick_maybe(APP_PICK_CONVERT, base->path, update ? update->path : NULL)) return;
     bool ok = convert_plan(&U.lib, base->path, update ? update->path : NULL, U.keys_path, 0, &U.plan, err, sizeof(err));
@@ -3591,7 +3560,7 @@ static void convert_dumps(const NspInfo *n) {
         plan_newer_update(base, 0);
     U.dlg = DLG_NONE;
     if (!ok) {
-        message(C_BAD, "The dump cannot be used", "%s", err);
+        message(C_BAD, tr("The dump cannot be used"), "%s", err);
         return;
     }
     U.allow_older = false;
@@ -3599,7 +3568,7 @@ static void convert_dumps(const NspInfo *n) {
         U.dlg = DLG_CHOOSE;
         U.dlg_color = C_ACCENT;
         U.choose_sel = 0;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game?");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game?"));
         return;
     }
     convert_confirm(0);
@@ -3619,14 +3588,14 @@ static void convert_confirm(int k) {
             char failures[sizeof(U.conv_failures)], successes[sizeof(U.conv_successes)];
             bool had_failures = conv_queue_finish(failures, sizeof(failures), successes, sizeof(successes));
             if (successes[0] && had_failures)
-                message(C_WARN, "Some games converted", "Converted:\n%s\n\nNot possible right now: %s\n\nSome games not converted:\n%s",
+                message(C_WARN, tr("Some games converted"), tr("Converted:\n%s\n\nNot possible right now: %s\n\nSome games not converted:\n%s"),
                         successes, why, failures);
             else if (successes[0])
-                message(C_WARN, "Some games converted", "Converted:\n%s\n\nNot possible right now: %s", successes, why);
+                message(C_WARN, tr("Some games converted"), tr("Converted:\n%s\n\nNot possible right now: %s"), successes, why);
             else if (had_failures)
-                message(C_WARN, "Not possible right now", "%s\n\nSome games not converted:\n%s", why, failures);
+                message(C_WARN, tr("Not possible right now"), tr("%s\n\nSome games not converted:\n%s"), why, failures);
             else
-                message(C_WARN, "Not possible right now", "%s", why);
+                message(C_WARN, tr("Not possible right now"), "%s", why);
         }
         return;
     }
@@ -3635,29 +3604,29 @@ static void convert_confirm(int k) {
     bool upd = (U.plan.has_update && p->with_update) || (nsd_is_name(U.plan.base_path) && U.plan.base_version);
     unsigned code = U.plan.has_update && p->with_update ? U.plan.update_version : U.plan.base_version;
     if (U.plan.display_version[0])
-        snprintf(ver, sizeof(ver), "v%s (%s v%u)", U.plan.display_version, upd ? "update" : "base game", code);
-    else snprintf(ver, sizeof(ver), "%s v%u", upd ? "Update" : "Base game", code);
+        snprintf(ver, sizeof(ver), "v%s (%s v%u)", U.plan.display_version, upd ? tr("update") : tr("base game"), code);
+    else snprintf(ver, sizeof(ver), "%s v%u", upd ? tr("Update") : tr("Base game"), code);
     bool older = false;
     if (p->library >= 0) {
         const Game *g = &U.lib.games[p->library];
         older = p->relation == VER_OLDER;
-        const char *have = g->version[0] ? g->version : "(version unknown)";
+        const char *have = g->version[0] ? g->version : tr("(version unknown)");
         if (older)
-            snprintf(lib, sizeof(lib), "\n\nThis is older than your %s. Your save might not work with it.", have);
+            snprintf(lib, sizeof(lib), tr("\n\nThis is older than your %s. Your save might not work with it."), have);
         else if (p->relation == VER_SAME)
-            snprintf(lib, sizeof(lib), "\n\nYou already have %s. It will be rebuilt.", have);
-        else snprintf(lib, sizeof(lib), "\n\nThis replaces your %s. Your save is kept.", have);
-        if (g->active) snprintf(lib + strlen(lib), sizeof(lib) - strlen(lib), " It's backed up first.");
-        if (g->dlc && g->dlc[0]) snprintf(lib + strlen(lib), sizeof(lib) - strlen(lib), " Its DLC is added again.");
+            snprintf(lib, sizeof(lib), tr("\n\nYou already have %s. It will be rebuilt."), have);
+        else snprintf(lib, sizeof(lib), tr("\n\nThis replaces your %s. Your save is kept."), have);
+        if (g->active) snprintf(lib + strlen(lib), sizeof(lib) - strlen(lib), tr(" It's backed up first."));
+        if (g->dlc && g->dlc[0]) snprintf(lib + strlen(lib), sizeof(lib) - strlen(lib), tr(" Its DLC is added again."));
     }
     U.allow_older = older;
     U.act = ACT_CONVERT;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = older ? C_WARN : C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "%s %s?", p->library >= 0 ? "Update" : "Convert", p->name);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s, from %s%s (%s). This takes a few minutes for a big game.%s%s%s", ver,
+    snprintf(U.dlg_title, sizeof(U.dlg_title), "%s %s?", p->library >= 0 ? tr("Update") : tr("Convert"), p->name);
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s, from %s%s (%s). This takes a few minutes for a big game.%s%s%s"), ver,
              U.plan.base_file, U.plan.has_update && strcmp(U.plan.update_path, U.plan.base_path) ? " and its update" : "",
-             size, p->note[0] ? "\n\nNote: " : "", p->note, lib);
+             size, p->note[0] ? tr("\n\nNote: ") : "", p->note, lib);
 }
 
 static void hs_icon_clear(void) {
@@ -3679,7 +3648,7 @@ static void hs_icon_set(uint8_t *jpeg, size_t n, const char *from) {
 static void home_style_show(void) {
     U.dlg = DLG_HOMESTYLE;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "%s on HOME", U.hs_dump_name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("%s on HOME"), U.hs_dump_name);
 }
 
 static void home_style_open(int nsp, int app_idx) {
@@ -3723,7 +3692,7 @@ static void home_style_open(int nsp, int app_idx) {
 }
 
 static bool https_progress(size_t bytes, size_t total, void *user) {
-    const char *what = user ? (const char *)user : "Downloading";
+    const char *what = user ? (const char *)user : tr("Downloading");
     char text[128];
     if (total) snprintf(text, sizeof(text), "%s: %zu%%", what, bytes * 100 / total);
     else snprintf(text, sizeof(text), "%s: %zu KB", what, bytes / 1024);
@@ -3733,44 +3702,43 @@ static bool https_progress(size_t bytes, size_t total, void *user) {
 static void update_ask(void) {
     char err[400] = "";
     if (U.updated[0]) {
-        message(C_ACCENT, "Already updated", "SeedSwap %s is on the SD card. Close SeedSwap and open it again to use it.",
+        message(C_ACCENT, tr("Already updated"), tr("SeedSwap %s is on the SD card. Close SeedSwap and open it again to use it."),
                 U.updated);
         return;
     }
-    begin_progress("Checking for updates");
+    begin_progress(tr("Checking for updates"));
     update_free(&U.update);
-    if (!update_check(&U.update, https_progress, "The newest version", err, sizeof(err))) {
+    if (!update_check(&U.update, https_progress, (void *)tr("The newest version"), err, sizeof(err))) {
         app_log("update check: %s", err);
         if (!strcmp(err, "Stopped.")) U.dlg = DLG_NONE;
-        else message(C_WARN, "Couldn't check for updates", "%s", err);
+        else message(C_WARN, tr("Couldn't check for updates"), "%s", err);
         return;
     }
     app_log("update check: newest is %s", U.update.version);
     if (update_compare(U.update.version, SEEDSWAP_VERSION) <= 0) {
-        message(C_ACCENT, "No update", "You have the newest version, %s.", SEEDSWAP_VERSION);
+        message(C_ACCENT, tr("No update"), tr("You have the newest version, %s."), SEEDSWAP_VERSION);
         return;
     }
     U.update_scroll = 0;
     U.dlg = DLG_UPDATE;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Update to SeedSwap %s?", U.update.version);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Update to SeedSwap %s?"), U.update.version);
 }
 
 static void update_go(void) {
     char err[600] = "", path[512];
     update_path(path, sizeof(path));
-    begin_progress("Updating SeedSwap");
+    begin_progress(tr("Updating SeedSwap"));
     plat_keep_awake(true);
-    bool ok = update_install(&U.update, path, https_progress, "Downloading", home_progress, err, sizeof(err));
+    bool ok = update_install(&U.update, path, https_progress, (void *)tr("Downloading"), home_progress, err, sizeof(err));
     plat_keep_awake(false);
     if (ok) {
         snprintf(U.updated, sizeof(U.updated), "%s", U.update.version);
         app_log("updated SD:%s from %s to %s", path, SEEDSWAP_VERSION, U.updated);
-        message(C_ACCENT, "Updated", "Close SeedSwap and open it again to use %s.\n\nThe old version is kept as "
-                "SD:%s.bak.", U.updated, path);
+        message(C_ACCENT, tr("Updated"), tr("Close SeedSwap and open it again to use %s.\n\nThe old version is kept as " "SD:%s.bak."), U.updated, path);
     } else {
         app_log("ERROR update to %s: %s", U.update.version, err);
-        message(C_BAD, "Not updated", "%s", err);
+        message(C_BAD, tr("Not updated"), "%s", err);
     }
 }
 
@@ -3778,43 +3746,43 @@ static void home_style_download(void) {
     char name[128] = "", store_name[128] = "", publisher[96] = "", nerr[200] = "", ierr[200] = "";
     bool only = U.hs_icon_only, get_name = !only && !U.hs_name_typed, got_name = false;
     uint64_t s1 = (U.hs_id >> 56) == 0x04 ? (U.hs_id & 0x00fffffffffff000ull) | 0x0100000000000000ull : 0;
-    begin_progress(get_name ? "Downloading the name and icon" : "Downloading the icon");
+    begin_progress(get_name ? tr("Downloading the name and icon") : tr("Downloading the icon"));
     if (get_name) {
-        progress_cb(0.0f, "The name, from switchbrew.org");
-        got_name = titleinfo_fetch_name(U.hs_id, name, sizeof(name), https_progress, "The name", nerr, sizeof(nerr));
+        progress_cb(0.0f, tr("The name, from switchbrew.org"));
+        got_name = titleinfo_fetch_name(U.hs_id, name, sizeof(name), https_progress, (void *)tr("The name"), nerr, sizeof(nerr));
     }
-    progress_cb(get_name ? 0.5f : 0.0f, only ? "The icon, from Nintendo's US store page"
-                                         : "The icon and languages, from Nintendo's US store page");
+    progress_cb(get_name ? 0.5f : 0.0f, only ? tr("The icon, from Nintendo's US store page")
+                                         : tr("The icon and languages, from Nintendo's US store page"));
     uint8_t *jpeg = NULL;
     size_t jn = 0;
     uint32_t languages = 0;
     bool got_icon = titleinfo_fetch_icon(U.hs_id, &jpeg, &jn, store_name, sizeof(store_name), publisher,
-                                         sizeof(publisher), &languages, https_progress, "The icon", ierr, sizeof(ierr));
+                                         sizeof(publisher), &languages, https_progress, (void *)tr("The icon"), ierr, sizeof(ierr));
     if (get_name && !got_name) {
         if (store_name[0]) {
             snprintf(name, sizeof(name), "%s", store_name);
             got_name = true;
         } else if (s1 && strcmp(nerr, "Stopped.") != 0 && strcmp(ierr, "Stopped.") != 0) {
-            progress_cb(0.9f, "The name, from switchbrew.org");
-            got_name = titleinfo_fetch_name(s1, name, sizeof(name), https_progress, "The name", nerr, sizeof(nerr));
+            progress_cb(0.9f, tr("The name, from switchbrew.org"));
+            got_name = titleinfo_fetch_name(s1, name, sizeof(name), https_progress, (void *)tr("The name"), nerr, sizeof(nerr));
         }
     }
     if (languages) U.hs_store_languages = languages;
     if (got_name) snprintf(U.hs_name, sizeof(U.hs_name), "%s", name);
     if (publisher[0]) snprintf(U.hs_publisher, sizeof(U.hs_publisher), "%s", publisher);
-    if (got_icon) hs_icon_set(jpeg, jn, "from Nintendo's store");
+    if (got_icon) hs_icon_set(jpeg, jn, tr("from Nintendo's store"));
     if (only) {
         if (got_icon) U.hs_status[0] = 0;
-        else snprintf(U.hs_status, sizeof(U.hs_status), "No icon: %s", ierr);
+        else snprintf(U.hs_status, sizeof(U.hs_status), tr("No icon: %s"), ierr);
         app_log("HOME icon for %016llx: %s", (unsigned long long)U.hs_id, got_icon ? "downloaded" : ierr);
         home_style_show();
         return;
     }
     if ((got_name || !get_name) && got_icon) U.hs_status[0] = 0;
-    else if (got_name || !get_name) snprintf(U.hs_status, sizeof(U.hs_status), "No icon: %s", ierr);
-    else if (got_icon) snprintf(U.hs_status, sizeof(U.hs_status), "No name: %s", nerr);
-    else if (languages) snprintf(U.hs_status, sizeof(U.hs_status), "Only the languages: %s", nerr);
-    else snprintf(U.hs_status, sizeof(U.hs_status), "Nothing downloaded: %s", nerr);
+    else if (got_name || !get_name) snprintf(U.hs_status, sizeof(U.hs_status), tr("No icon: %s"), ierr);
+    else if (got_icon) snprintf(U.hs_status, sizeof(U.hs_status), tr("No name: %s"), nerr);
+    else if (languages) snprintf(U.hs_status, sizeof(U.hs_status), tr("Only the languages: %s"), nerr);
+    else snprintf(U.hs_status, sizeof(U.hs_status), tr("Nothing downloaded: %s"), nerr);
     app_log("HOME name and icon for %016llx: name %s, icon %s", (unsigned long long)U.hs_id,
             get_name && !got_name ? nerr : U.hs_name, got_icon ? "downloaded" : ierr);
     home_style_show();
@@ -3822,7 +3790,7 @@ static void home_style_download(void) {
 
 static void home_style_type_name(void) {
     char out[128] = "";
-    if (plat_keyboard("The game's name on HOME", U.hs_name[0] ? U.hs_name : U.hs_dump_name, out, sizeof(out))) {
+    if (plat_keyboard(tr("The game's name on HOME"), U.hs_name[0] ? U.hs_name : U.hs_dump_name, out, sizeof(out))) {
         snprintf(U.hs_name, sizeof(U.hs_name), "%s", out);
         U.hs_name_typed = U.hs_name[0] != 0;
         U.hs_status[0] = 0;
@@ -3852,7 +3820,7 @@ static void home_style_icons_open(void) {
         if (!e[i].is_dir && picture_name(e[i].name)) e[U.icon_count++] = e[i];
     if (!U.icon_count) {
         free(e);
-        snprintf(U.hs_status, sizeof(U.hs_status), "No pictures in SD:%s yet. Put .jpg or .png files there.", dir);
+        snprintf(U.hs_status, sizeof(U.hs_status), tr("No pictures in SD:%s yet. Put .jpg or .png files there."), dir);
         return;
     }
     U.icons = e;
@@ -3872,7 +3840,7 @@ static void home_style_icon_pick(void) {
         hs_icon_set(jpeg, jn, U.icons[U.icon_sel].name);
         U.hs_status[0] = 0;
     } else {
-        snprintf(U.hs_status, sizeof(U.hs_status), "%s could not be read as a JPEG or PNG picture.",
+        snprintf(U.hs_status, sizeof(U.hs_status), tr("%s could not be read as a JPEG or PNG picture."),
                  U.icons[U.icon_sel].name);
     }
     free(data);
@@ -3902,16 +3870,16 @@ static void home_where_text(HomeWhere w, bool convert) {
     }
     if (t.where == w && U.home_where_free[w] >= 0) {
         fmt_bytes(U.home_where_free[w], size, sizeof(size));
-        snprintf(fr, sizeof(U.home_free[w]), "%s free", size);
+        snprintf(fr, sizeof(U.home_free[w]), tr("%s free"), size);
     }
     fmt_bytes(U.home_info[w].bytes, size, sizeof(size));
     if (own)
-        snprintf(what, n, "%s%s%s", convert ? "Goes into the library and runs from there." : "Runs from the library.",
-                 t.where == HOME_NAND ? " A small part goes in system memory." : "",
-                 !nsd_is_name(U.home_base) && file_dlc(U.home_base, U.home_info[w].app_id) ? " Without its DLC." : "");
+        snprintf(what, n, "%s%s%s", convert ? tr("Goes into the library and runs from there.") : tr("Runs from the library."),
+                 t.where == HOME_NAND ? tr(" A small part goes in system memory.") : "",
+                 !nsd_is_name(U.home_base) && file_dlc(U.home_base, U.home_info[w].app_id) ? tr(" Without its DLC.") : "");
     else
-        snprintf(what, n, "The whole game, %s.%s", size,
-                 t.files == HOME_FILES_LIBRARY && convert && !U.home_direct[w] ? " It goes into the library first." : "");
+        snprintf(what, n, tr("The whole game, %s.%s"), size,
+                 t.files == HOME_FILES_LIBRARY && convert && !U.home_direct[w] ? tr(" It goes into the library first.") : "");
 }
 
 static void home_add_text(void) {
@@ -3921,16 +3889,15 @@ static void home_add_text(void) {
     bool direct = U.home_direct[HOME_SD] || U.home_direct[HOME_NAND];
     char ver[48], signer[420] = "";
     if (in->display_version[0]) snprintf(ver, sizeof(ver), "v%s", in->display_version);
-    else snprintf(ver, sizeof(ver), "Version %u", in->version);
-    if (in->signer[0]) snprintf(signer, sizeof(signer), " It starts with the signature of %s%s.", in->signer,
-                                in->under_signer ? " and runs under that game's ID, so mods for it don't load" : "");
+    else snprintf(ver, sizeof(ver), tr("Version %u"), in->version);
+    if (in->signer[0]) snprintf(signer, sizeof(signer), tr(" It starts with the signature of %s%s."), in->signer,
+                                in->under_signer ? tr(" and runs under that game's ID, so mods for it don't load") : "");
     if (in->signer[0] && in->better_signer[0])
-        snprintf(signer + strlen(signer), sizeof(signer) - strlen(signer), " %s would be a better signature for it: pick "
-                 "that one in Hosts (-), Signatures (Y).", in->better_signer);
+        snprintf(signer + strlen(signer), sizeof(signer) - strlen(signer), tr(" %s would be a better signature for it: pick " "that one in Hosts (-), Signatures (Y)."), in->better_signer);
     home_where_text(HOME_SD, convert);
     home_where_text(HOME_NAND, convert);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s, with its own icon and save. It starts only while kaiHEN is running.%s%s",
-             ver, signer, direct || convert ? " A big game takes a while to add." : "");
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s, with its own icon and save. It starts only while kaiHEN is running.%s%s"),
+             ver, signer, direct || convert ? tr(" A big game takes a while to add.") : "");
 }
 
 static void home_where_probe(void) {
@@ -3967,13 +3934,13 @@ static void home_choice_check(HomeWhere w, const NspInfo *dump, int app_idx) {
             char a[32], b[32];
             fmt_bytes(in->bytes, a, sizeof(a));
             fmt_bytes(U.home_where_free[HOME_NAND], b, sizeof(b));
-            snprintf(why, wn, "The game needs %s in system memory; %s is free.", a, b);
+            snprintf(why, wn, tr("The game needs %s in system memory; %s is free."), a, b);
             ok = false;
         }
     }
     if (ok && !U.home_direct[w] && (own || t.files == HOME_FILES_LIBRARY)) {
         const char *b = own ? home_nup_blocker(in->app_id)
-                      : U.lib.journal_pending ? "The last switch didn't finish. Check the Log tab first." : NULL;
+                      : U.lib.journal_pending ? tr("The last switch didn't finish. Check the Log tab first.") : NULL;
         int gi = game_by_title(in->app_id);
         char e2[400];
         if (!b) {
@@ -4013,7 +3980,7 @@ static void home_offer(void) {
     const NspInfo *n = &U.nsps[U.sel[TAB_CONVERT]];
     if (!n->inspected) nsp_inspect(&U.nsps[U.sel[TAB_CONVERT]]);
     if (!n->ok || n->kind == NSP_DLC) {
-        message(C_WARN, "Not a game", "Only a base game (with or without its update) can go on HOME.");
+        message(C_WARN, tr("Not a game"), tr("Only a base game (with or without its update) can go on HOME."));
         return;
     }
     U.home_style_first = true;
@@ -4034,27 +4001,27 @@ static void home_offer_go(void) {
     }
     if (nup_is_name(n->path)) {
         snprintf(U.home_nup, sizeof(U.home_nup), "%s", n->path);
-        begin_progress("Reading the dump");
+        begin_progress(tr("Reading the dump"));
         NupHomeStyle style = {
             .name = U.hs_name, .name_typed = U.hs_name_typed,
             .publisher = U.hs_publisher, .icon = U.hs_icon, .icon_size = U.hs_icon_n,
             .lookup_id = U.hs_id, .store_languages = U.hs_store_languages,
         };
         if (!nupkg_build(n->path, &style, U.home_stub, sizeof(U.home_stub), home_progress, err, sizeof(err))) {
-            message(C_BAD, "Can't add to HOME", "%s", err);
+            message(C_BAD, tr("Can't add to HOME"), "%s", err);
             return;
         }
         base_path = U.home_stub;
     } else if (!pick_dumps(n, &base, &update)) {
         if (!U.keys_path[0] || !find_base_dump(n, &base)) {
-            message(C_WARN, "Base game needed", "%s is an update. Put the base game's dump on the SD card too.", n->name);
+            message(C_WARN, tr("Base game needed"), tr("%s is an update. Put the base game's dump on the SD card too."), n->name);
             return;
         }
         update = base == n ? NULL : n;
         base_path = base->path;
     } else base_path = base->path;
-    begin_progress("Reading the dumps");
-    progress_cb(-1, update ? "The base game and its update" : "The base game");
+    begin_progress(tr("Reading the dumps"));
+    progress_cb(-1, update ? tr("The base game and its update") : tr("The base game"));
     snprintf(U.home_base, sizeof(U.home_base), "%s", base_path);
     snprintf(U.home_update, sizeof(U.home_update), "%s", update ? update->path : "");
     home_where_probe();
@@ -4093,7 +4060,7 @@ static int home_update_for_app(int app_idx, char *err, size_t errn) {
         char pe[400];
         int r = pkg_patch_for_app(U.home_update, U.app_rows[app_idx].title_id, &v, pe, sizeof(pe));
         if (r < 0) {
-            if (errn) snprintf(err, errn, "Its update can't be read: %s", pe);
+            if (errn) snprintf(err, errn, tr("Its update can't be read: %s"), pe);
             return -1;
         }
         if (!r) {
@@ -4121,7 +4088,7 @@ static void home_offer_go_app(const NspInfo *n, int app_idx) {
     U.home_app_idx = app_idx;
     home_style_for_app(app_idx);
     if (home_update_for_app(app_idx, err, sizeof(err)) < 0) {
-        message(C_BAD, "Can't add to HOME", "%s", err);
+        message(C_BAD, tr("Can't add to HOME"), "%s", err);
         return;
     }
     for (int w = HOME_SD; w <= HOME_NAND; w++) home_choice_check((HomeWhere)w, n, app_idx);
@@ -4129,9 +4096,9 @@ static void home_offer_go_app(const NspInfo *n, int app_idx) {
     if (!U.home_ok[HOME_SD] && !U.home_ok[HOME_NAND]) {
         home_stub_drop();
         if (!strcmp(U.home_why[HOME_SD], U.home_why[HOME_NAND]))
-            message(C_BAD, "Can't add to HOME", "%s", U.home_why[HOME_SD]);
+            message(C_BAD, tr("Can't add to HOME"), "%s", U.home_why[HOME_SD]);
         else
-            message(C_BAD, "Can't add to HOME", "SD card: %s\n\nSystem memory: %s", U.home_why[HOME_SD],
+            message(C_BAD, tr("Can't add to HOME"), tr("SD card: %s\n\nSystem memory: %s"), U.home_why[HOME_SD],
                     U.home_why[HOME_NAND]);
         return;
     }
@@ -4142,7 +4109,7 @@ static void home_offer_go_app(const NspInfo *n, int app_idx) {
     U.act = ACT_HOME_ADD;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Add %s to HOME?", U.home.name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Add %s to HOME?"), U.home.name);
     home_add_text();
 }
 
@@ -4201,7 +4168,7 @@ static const NspInfo *home_base_nsp(void) {
 }
 
 static const char *home_queue_name_for(int app_idx) {
-    return app_idx >= 0 && app_idx < U.app_pick_n && U.app_rows[app_idx].name[0] ? U.app_rows[app_idx].name : "Game";
+    return app_idx >= 0 && app_idx < U.app_pick_n && U.app_rows[app_idx].name[0] ? U.app_rows[app_idx].name : tr("Game");
 }
 
 static bool app_rows_added(void) {
@@ -4214,7 +4181,7 @@ static bool app_rows_added(void) {
 static void home_results_limit(void) {
     char line[200];
     if (U.app_pick_total <= U.app_pick_n) return;
-    snprintf(line, sizeof(line), "This dump holds %d games. Only the first %d can be added.\n", U.app_pick_total,
+    snprintf(line, sizeof(line), tr("This dump holds %d games. Only the first %d can be added.\n"), U.app_pick_total,
              U.app_pick_n);
     list_append(U.home_results, sizeof(U.home_results), line);
 }
@@ -4249,19 +4216,18 @@ static bool home_all_space_ok(void) {
         if (U.home_where_free[HOME_SD] >= 0 && sum_sd > U.home_where_free[HOME_SD]) {
             fmt_bytes(sum_sd, need, sizeof(need));
             fmt_bytes(U.home_where_free[HOME_SD], free_txt, sizeof(free_txt));
-            snprintf(body + strlen(body), sizeof(body) - strlen(body), "The SD card needs %s; %s is free.", need, free_txt);
+            snprintf(body + strlen(body), sizeof(body) - strlen(body), tr("The SD card needs %s; %s is free."), need, free_txt);
         }
         if (U.home_where_free[HOME_NAND] >= 0 && sum_nand > U.home_where_free[HOME_NAND]) {
             fmt_bytes(sum_nand, need, sizeof(need));
             fmt_bytes(U.home_where_free[HOME_NAND], free_txt, sizeof(free_txt));
-            snprintf(body + strlen(body), sizeof(body) - strlen(body), "%sSystem memory needs %s; %s is free.",
+            snprintf(body + strlen(body), sizeof(body) - strlen(body), tr("%sSystem memory needs %s; %s is free."),
                      body[0] ? "\n" : "", need, free_txt);
         }
         bool usb = U.home_all_usb;
         U.app_pick_usb = false;
         U.home_all_usb = false;
-        message(C_WARN, "Not enough free space", "The %d games don't fit:\n%s\n\nNothing was added. Pick them one "
-                "at a time, or free up space first.", U.home_queue_n, body);
+        message(C_WARN, tr("Not enough free space"), tr("The %d games don't fit:\n%s\n\nNothing was added. Pick them one " "at a time, or free up space first."), U.home_queue_n, body);
         if (usb) usb_kept();
         return false;
     }
@@ -4302,8 +4268,8 @@ static void home_all_run(void) {
         }
         n_ok += ok;
         bool no_dlc = ok && file_dlc_left(U.home_base, U.home_info[w].app_id);
-        if (ok) snprintf(line, sizeof(line), "%s: on HOME%s.\n", home_queue_name_for(app_idx), no_dlc ? ", without all its DLC" : "");
-        else snprintf(line, sizeof(line), "%.100s: not added. %.300s\n", home_queue_name_for(app_idx), why);
+        if (ok) snprintf(line, sizeof(line), tr("%s: on HOME%s.\n"), home_queue_name_for(app_idx), no_dlc ? tr(", without all its DLC") : "");
+        else snprintf(line, sizeof(line), tr("%.100s: not added. %.300s\n"), home_queue_name_for(app_idx), why);
         list_append(U.home_results, sizeof(U.home_results), line);
     }
     bool all = n_ok == U.home_queue_n && app_rows_added();
@@ -4317,7 +4283,7 @@ static void home_all_run(void) {
             if (path_update_only(updates[k]) && usb_drop(updates[k])) usb_delete(updates[k]);
         reload();
     }
-    message(!keep ? C_ACCENT : n_ok ? C_WARN : C_BAD, all ? "Added to HOME" : "Some games not added", "%s", U.home_results);
+    message(!keep ? C_ACCENT : n_ok ? C_WARN : C_BAD, all ? tr("Added to HOME") : tr("Some games not added"), "%s", U.home_results);
     if (keep) usb_kept();
     U.app_pick_usb = false;
     U.home_all_usb = false;
@@ -4336,7 +4302,7 @@ static void home_queue_finish(void) {
     bool truncated = U.app_pick_total > U.app_pick_n;
     home_results_limit();
     bool all_done = U.home_ok_n == U.home_queue_n && !truncated;
-    message(all_done ? C_ACCENT : U.home_ok_n ? C_WARN : C_BAD, all_done ? "Added to HOME" : "Some games not added",
+    message(all_done ? C_ACCENT : U.home_ok_n ? C_WARN : C_BAD, all_done ? tr("Added to HOME") : tr("Some games not added"),
             "%s", U.home_results);
 }
 
@@ -4344,11 +4310,11 @@ static void home_queue_record_dispatch(void) {
     char line[420];
     if (U.home_queue_pending_ok) {
         U.home_ok_n++;
-        snprintf(line, sizeof(line), "%s: on HOME.\n", U.home_queue_name);
+        snprintf(line, sizeof(line), tr("%s: on HOME.\n"), U.home_queue_name);
     } else if (U.home_queue_pending_why[0])
-        snprintf(line, sizeof(line), "%s: not added (%s).\n", U.home_queue_name, U.home_queue_pending_why);
+        snprintf(line, sizeof(line), tr("%s: not added (%s).\n"), U.home_queue_name, U.home_queue_pending_why);
     else
-        snprintf(line, sizeof(line), "%s: not added.\n", U.home_queue_name);
+        snprintf(line, sizeof(line), tr("%s: not added.\n"), U.home_queue_name);
     list_append(U.home_results, sizeof(U.home_results), line);
 }
 
@@ -4364,7 +4330,7 @@ static void home_queue_next(void) {
     char ue[400];
     if (home_update_for_app(app_idx, ue, sizeof(ue)) < 0) {
         char line[260];
-        snprintf(line, sizeof(line), "%s: not added (%s).\n", home_queue_name_for(app_idx), ue);
+        snprintf(line, sizeof(line), tr("%s: not added (%s).\n"), home_queue_name_for(app_idx), ue);
         list_append(U.home_results, sizeof(U.home_results), line);
         home_queue_next();
         return;
@@ -4372,7 +4338,7 @@ static void home_queue_next(void) {
     for (HomeWhere w = HOME_SD; w <= HOME_NAND; w++) home_choice_check(w, n, app_idx);
     if (!U.home_ok[HOME_SD] && !U.home_ok[HOME_NAND]) {
         char line[260];
-        snprintf(line, sizeof(line), "%s: not added (%s).\n", home_queue_name_for(app_idx), U.home_why[HOME_SD]);
+        snprintf(line, sizeof(line), tr("%s: not added (%s).\n"), home_queue_name_for(app_idx), U.home_why[HOME_SD]);
         list_append(U.home_results, sizeof(U.home_results), line);
         home_queue_next();
         return;
@@ -4388,7 +4354,7 @@ static void home_queue_skip(void) {
     if (!U.home_queue_active || U.home_queue_i == 0) return;
     int app_idx = U.home_queue[U.home_queue_i - 1];
     char line[260];
-    snprintf(line, sizeof(line), "%s: skipped.\n", home_queue_name_for(app_idx));
+    snprintf(line, sizeof(line), tr("%s: skipped.\n"), home_queue_name_for(app_idx));
     list_append(U.home_results, sizeof(U.home_results), line);
     U.home_queue_in_style = false;
     U.home_queue_waiting = false;
@@ -4416,7 +4382,7 @@ static void home_add_open(void) {
         const NspInfo *n = &U.nsps[i];
         unread += dump_unread(n);
     }
-    if (unread > 4) begin_progress("Reading the dumps");
+    if (unread > 4) begin_progress(tr("Reading the dumps"));
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < U.nsp_count && U.home_pick_count < U.nsp_room; i++) {
             NspInfo *n = &U.nsps[i];
@@ -4431,13 +4397,13 @@ static void home_add_open(void) {
             U.home_pick_count++;
         }
     if (!U.home_pick_count) {
-        message(C_WARN, "No games to add", "Put a game dump (.nsp, .xci, .nup or .nsd) on the SD card first.");
+        message(C_WARN, tr("No games to add"), tr("Put a game dump (.nsp, .xci, .nup or .nsd) on the SD card first."));
         return;
     }
     U.home_pick_sel = U.home_pick_top = 0;
     U.dlg = DLG_HOME_PICK;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Add a game to HOME");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Add a game to HOME"));
 }
 
 static void usb_game_resume(void);
@@ -4488,7 +4454,7 @@ static void home_dlc_find(void) {
     int gi = game_by_title(h->app_id), unread = 0;
     const Game *g = gi >= 0 ? &U.lib.games[gi] : NULL;
     for (int i = 0; i < U.nsp_count; i++) unread += dump_unread(&U.nsps[i]);
-    if (unread > 4) begin_progress("Reading the dumps");
+    if (unread > 4) begin_progress(tr("Reading the dumps"));
     U.home_dlc_n = 0;
     for (int i = 0; i < U.nsp_count; i++) {
         NspInfo *n = &U.nsps[i];
@@ -4512,8 +4478,7 @@ static void home_dlc_offer(void) {
     const HomeInstall *h = &U.home;
     char err[400];
     if (!U.home_dlc_n) {
-        message(C_INFO, "No DLC to add", "There's no DLC for %s on the SD card that it doesn't have yet. Put its DLC "
-                "dumps in SD:%s.", h->name, NSP_DIR);
+        message(C_INFO, tr("No DLC to add"), tr("There's no DLC for %s on the SD card that it doesn't have yet. Put its DLC " "dumps in SD:%s."), h->name, NSP_DIR);
         return;
     }
     bool keys = false;
@@ -4522,50 +4487,47 @@ static void home_dlc_offer(void) {
         keys |= !nup_is_name(path) && !(home_code_only(h) && nsd_is_name(path));
     }
     if (keys && !U.keys_path[0]) {
-        message(C_WARN, "prod.keys is missing", "Put your console's prod.keys at SD:/switch/prod.keys.");
+        message(C_WARN, tr("prod.keys is missing"), tr("Put your console's prod.keys at SD:/switch/prod.keys."));
         return;
     }
     if (home_code_only(h)) {
         int gi = game_by_title(h->app_id);
-        const char *why = gi < 0 ? "The game isn't in the library." : lib_dlc_blocker(&U.lib, gi);
+        const char *why = gi < 0 ? tr("The game isn't in the library.") : lib_dlc_blocker(&U.lib, gi);
         if (why) {
-            message(C_WARN, "Not possible right now", "%s", why);
+            message(C_WARN, tr("Not possible right now"), "%s", why);
             return;
         }
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "Adds %s to its library copy, which it runs from. You can remove it "
-                 "again in the Convert tab.", U.home_dlc_n == 1 ? U.nsps[U.home_dlc[0]].name : "its DLC on the SD card");
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Adds %s to its library copy, which it runs from. You can remove it " "again in the Convert tab."), U.home_dlc_n == 1 ? U.nsps[U.home_dlc[0]].name : tr("its DLC on the SD card"));
     } else {
         const char **paths = U.nsp_paths;
         for (int i = 0; i < U.home_dlc_n; i++) paths[i] = U.nsps[U.home_dlc[i]].path;
         HomeDlcInfo in;
-        begin_progress("Reading the DLC");
+        begin_progress(tr("Reading the DLC"));
         progress_cb(-1, h->name);
         int r = home_dlc_add(h->app_id, paths, U.home_dlc_n, U.keys_path, true, NULL, &in, err, sizeof(err));
         char newer[200];
         dlc_needs_text(&in, newer, sizeof(newer));
         if (r < 0) {
-            message(C_BAD, "Can't add DLC", "%s", err);
+            message(C_BAD, tr("Can't add DLC"), "%s", err);
             return;
         }
         if (!r) {
-            if (in.left_out) message(C_WARN, "No DLC to add", "%s", newer);
-            else message(C_INFO, "No DLC to add", "%s already has the DLC in these dumps.", h->name);
+            if (in.left_out) message(C_WARN, tr("No DLC to add"), "%s", newer);
+            else message(C_INFO, tr("No DLC to add"), tr("%s already has the DLC in these dumps."), h->name);
             return;
         }
         char size[32];
         fmt_bytes(in.bytes, size, sizeof(size));
         if (in.beside)
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "Adds %d DLC (%s) to the game on HOME. Its files go in kaiHEN's "
-                     "folder on the SD card. Removing the game from HOME removes it too.%s%s", r, size,
-                     newer[0] ? "\n\nLeft out: " : "", newer);
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Adds %d DLC (%s) to the game on HOME. Its files go in kaiHEN's " "folder on the SD card. Removing the game from HOME removes it too.%s%s"), r, size,
+                     newer[0] ? tr("\n\nLeft out: ") : "", newer);
         else
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "Installs %d DLC (%s) %s, with the game. Removing the game from HOME "
-                     "removes it too.%s%s", r, size, home_where_name(h->where), newer[0] ? "\n\nLeft out: " : "", newer);
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Installs %d DLC (%s) %s, with the game. Removing the game from HOME " "removes it too.%s%s"), r, size, home_where_name(h->where), newer[0] ? tr("\n\nLeft out: ") : "", newer);
     }
     U.act = ACT_HOME_DLC;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Add DLC to %s?", h->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Add DLC to %s?"), h->name);
 }
 
 static void home_clean_open(void) {
@@ -4607,9 +4569,9 @@ static void home_clean_open(void) {
         U.del_lib_game = gi;
     }
     if (!U.del_n && !U.del_lib) {
-        message(C_INFO, "Nothing to delete", (code_only || lib_blocked)
-                ? "Its dump files are already gone. Its library copy is still needed, so it stays."
-                : "Its dump files are already gone, and it has no library copy to delete.");
+        message(C_INFO, tr("Nothing to delete"), (code_only || lib_blocked)
+                ? tr("Its dump files are already gone. Its library copy is still needed, so it stays.")
+                : tr("Its dump files are already gone, and it has no library copy to delete."));
         return;
     }
     char dumps[32], lib[32];
@@ -4619,19 +4581,16 @@ static void home_clean_open(void) {
     U.act = ACT_HOME_CLEAN;
     U.dlg = DLG_CONFIRM;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Delete the leftover files?");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Delete the leftover files?"));
     if (U.del_n && U.del_lib)
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "This deletes %d dump file%s (%s) and the library copy (%s) that this "
-                 "HOME install doesn't need. The game stays on HOME, and its save stays.", U.del_n,
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This deletes %d dump file%s (%s) and the library copy (%s) that this " "HOME install doesn't need. The game stays on HOME, and its save stays."), U.del_n,
                  U.del_n == 1 ? "" : "s", dumps, lib);
     else if (U.del_n)
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "This deletes %d dump file%s (%s). Its library copy is still needed, "
-                 "so it stays. The game stays on HOME, and its save stays.", U.del_n, U.del_n == 1 ? "" : "s", dumps);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This deletes %d dump file%s (%s). Its library copy is still needed, " "so it stays. The game stays on HOME, and its save stays."), U.del_n, U.del_n == 1 ? "" : "s", dumps);
     else
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "This deletes the library copy (%s) that this HOME install doesn't "
-                 "need. The game stays on HOME, and its save stays.", lib);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This deletes the library copy (%s) that this HOME install doesn't " "need. The game stays on HOME, and its save stays."), lib);
     snprintf(U.dlg_body + strlen(U.dlg_body), sizeof(U.dlg_body) - strlen(U.dlg_body),
-             "\n\nKeep the dump if you might reinstall or update the game later.");
+             tr("\n\nKeep the dump if you might reinstall or update the game later."));
 }
 
 static void home_choose(void) {
@@ -4666,21 +4625,21 @@ static void home_icon_open(void) {
 static void home_icon_go(void) {
     char err[400];
     if (U.hs_icon && !titleinfo_icon_fit(&U.hs_icon, &U.hs_icon_n, HOME_ICON_MAX)) {
-        snprintf(U.hs_status, sizeof(U.hs_status), "The icon is over %u KB even saved smaller. Pick another.",
+        snprintf(U.hs_status, sizeof(U.hs_status), tr("The icon is over %u KB even saved smaller. Pick another."),
                  HOME_ICON_MAX / 1024);
         return;
     }
     bool chosen = U.hs_icon != NULL;
-    begin_progress("Changing the icon");
+    begin_progress(tr("Changing the icon"));
     progress_cb(-1, U.home.name);
     int r = home_set_icon(U.hs_app, U.keys_path, U.hs_icon, U.hs_icon_n, err, sizeof(err));
     hs_icon_clear();
     U.hs_app = 0;
     reload();
-    if (r < 0) message(C_BAD, "Icon not changed", "%s", err);
-    else if (!r) message(C_ACCENT, "Nothing to change", "%s already has the icon it was added with.", U.home.name);
-    else if (chosen) message(C_ACCENT, "Icon changed", "%s has its new icon on HOME.", U.home.name);
-    else message(C_ACCENT, "Icon changed", "%s has the icon it was added with again.", U.home.name);
+    if (r < 0) message(C_BAD, tr("Icon not changed"), "%s", err);
+    else if (!r) message(C_ACCENT, tr("Nothing to change"), tr("%s already has the icon it was added with."), U.home.name);
+    else if (chosen) message(C_ACCENT, tr("Icon changed"), tr("%s has its new icon on HOME."), U.home.name);
+    else message(C_ACCENT, tr("Icon changed"), tr("%s has the icon it was added with again."), U.home.name);
 }
 
 static void draw_home(void) {
@@ -4696,13 +4655,14 @@ static void draw_home(void) {
             gfx_round((Rect){r.x + 14, r.y + 12, 64, 64}, 12, tint(C_ACCENT, 38));
             gfx_fill((Rect){r.x + 42, r.y + 27, 8, 34}, C_ACCENT);
             gfx_fill((Rect){r.x + 29, r.y + 40, 34, 8}, C_ACCENT);
-            gfx_text(FONT_BODY_BOLD, r.x + 94, r.y + 16, C_TEXT, "Add a game to HOME");
-            gfx_text(FONT_SMALL, r.x + 94, r.y + 46, C_DIM, "Pick a dump on the SD card");
+            gfx_text(FONT_BODY_BOLD, r.x + 94, r.y + 16, C_TEXT, tr("Add a game to HOME"));
+            gfx_text(FONT_SMALL, r.x + 94, r.y + 46, C_DIM, tr("Pick a dump on the SD card"));
             continue;
         }
         const HomeInstall *h = &U.home_installs[i];
         int gi = game_by_title(h->app_id);
-        if (gi >= 0) game_icon(&U.lib.games[gi], (Rect){r.x + 14, r.y + 12, 64, 64}, false);
+        if (gi >= 0 && U.lib.games[gi].icon_small.px)
+            game_icon(&U.lib.games[gi], (Rect){r.x + 14, r.y + 12, 64, 64}, false);
         else if (U.home_icons && i < U.home_icons_cap && U.home_icons[i].px)
             gfx_image(&U.home_icons[i], (Rect){r.x + 14, r.y + 12, 64, 64}, 10, 255);
         else {
@@ -4712,12 +4672,12 @@ static void draw_home(void) {
             text_center(FONT_HERO, (Rect){r.x + 14, r.y + 12, 64, 64}, C_TEXT, ini);
         }
         const char *ver = h->display_version[0] ? h->display_version
-                          : gi >= 0 && U.lib.games[gi].version[0] ? U.lib.games[gi].version : "version ?";
+                          : gi >= 0 && U.lib.games[gi].version[0] ? U.lib.games[gi].version : tr("version ?");
         char sub[200];
         snprintf(sub, sizeof(sub), "%s%s%s", ver, h->signer[0] ? "  |  " : "", h->signer[0] ? h->signer : "");
-        gfx_text_ellipsis(FONT_BODY_BOLD, r.x + 94, r.y + 14, r.w - 112, C_TEXT, h->name[0] ? h->name : "Unnamed");
+        gfx_text_ellipsis(FONT_BODY_BOLD, r.x + 94, r.y + 14, r.w - 112, C_TEXT, h->name[0] ? h->name : tr("Unnamed"));
         gfx_text_ellipsis(FONT_SMALL, r.x + 94, r.y + 48, r.w - 112, h->complete ? C_DIM : C_BAD,
-                          h->complete ? sub : "Its install didn't finish");
+                          h->complete ? sub : tr("Its install didn't finish"));
     }
     scrollbar(area, U.scroll[TAB_HOME], rows, per);
 
@@ -4726,7 +4686,7 @@ static void draw_home(void) {
     int x = d.x + 20, y = d.y + 20, w = d.w - 40;
     if (U.sel[TAB_HOME] >= U.home_count) {
         gfx_text(FONT_TITLE, x, y, C_TEXT, "HOME");
-        gfx_text_wrap(FONT_BODY, x, y + 54, w, 6, C_DIM, "Games SeedSwap put on the HOME menu.");
+        gfx_text_wrap(FONT_BODY, x, y + 54, w, 6, C_DIM, tr("Games SeedSwap put on the HOME menu."));
         return;
     }
     const HomeInstall *h = &U.home_installs[U.sel[TAB_HOME]];
@@ -4735,18 +4695,18 @@ static void draw_home(void) {
     const char *ver = h->display_version[0] ? h->display_version
                       : gi >= 0 && U.lib.games[gi].version[0] ? U.lib.games[gi].version : "";
     char v[200];
-    if (ver[0]) snprintf(v, sizeof(v), "%s (version %u)", ver, h->version);
-    else snprintf(v, sizeof(v), "version %u", h->version);
-    info_row(x, y + 8, w, "Version", v, C_TEXT);
+    if (ver[0]) snprintf(v, sizeof(v), tr("%s (version %u)"), ver, h->version);
+    else snprintf(v, sizeof(v), tr("version %u"), h->version);
+    info_row(x, y + 8, w, tr("Version"), v, C_TEXT);
     y += INFO_H;
     snprintf(v, sizeof(v), "%016llX", (unsigned long long)h->app_id);
-    info_row(x, y, w, "Title ID", v, C_DIM);
+    info_row(x, y, w, tr("Title ID"), v, C_DIM);
     y += INFO_H;
-    snprintf(v, sizeof(v), "%d file%s", h->contents, h->contents == 1 ? "" : "s");
-    info_row(x, y, w, "Contents", v, C_TEXT);
+    snprintf(v, sizeof(v), tr("%d file%s"), h->contents, h->contents == 1 ? "" : "s");
+    info_row(x, y, w, tr("Contents"), v, C_TEXT);
     y += INFO_H;
-    info_row(x, y, w, "Installed in", h->where == HOME_NAND
-             ? home_code_only(h) ? "System memory, files on SD card" : "System memory" : "SD card", C_TEXT);
+    info_row(x, y, w, tr("Installed in"), h->where == HOME_NAND
+             ? home_code_only(h) ? tr("System memory, files on SD card") : tr("System memory") : tr("SD card"), C_TEXT);
     y += INFO_H;
     int dlc = home_code_only(h) ? gi >= 0 ? dlc_count(&U.lib.games[gi]) : 0 : h->dlc;
     if (dlc) {
@@ -4755,12 +4715,11 @@ static void draw_home(void) {
         y += INFO_H;
     }
     if (h->signer[0]) {
-        info_row(x, y, w, "Signature", h->signer, C_TEXT);
+        info_row(x, y, w, tr("Signature"), h->signer, C_TEXT);
         y += INFO_H;
     }
     if (!h->complete)
-        gfx_text_wrap(FONT_BODY, x, y + 14, w, 4, C_BAD, "Its install didn't finish. Remove it from HOME, then add it "
-                                                         "again.");
+        gfx_text_wrap(FONT_BODY, x, y + 14, w, 4, C_BAD, tr("Its install didn't finish. Remove it from HOME, then add it " "again."));
 }
 
 static void convert_dlc(const DlcPlace *p) {
@@ -4769,7 +4728,7 @@ static void convert_dlc(const DlcPlace *p) {
     if (p->home) {
         U.home = U.home_installs[home_whole(p->home)];
         if (home_dlc_has(U.home.app_id, n->title_id)) {
-            message(C_INFO, "Already added", "%s has this DLC on HOME. Removing the game from HOME removes it too.",
+            message(C_INFO, tr("Already added"), tr("%s has this DLC on HOME. Removing the game from HOME removes it too."),
                     U.home.name);
             return;
         }
@@ -4780,30 +4739,29 @@ static void convert_dlc(const DlcPlace *p) {
     }
     Game *g = &U.lib.games[gi];
     const char *why = lib_dlc_blocker(&U.lib, gi);
-    if (why) { message(C_WARN, "Not possible right now", "%s", why); return; }
+    if (why) { message(C_WARN, tr("Not possible right now"), "%s", why); return; }
     U.act_arg = gi;
     snprintf(U.act_path, sizeof(U.act_path), "%s", n->path);
     U.dlg = DLG_CONFIRM;
     if (lib_has_file_dlc(g, n->path, n->title_id)) {
         if (!g->dlc_removable) {
-            message(C_INFO, "Already added", "%s is part of %s and can't be removed here: there's no copy of the game "
-                    "without it on the SD card.", n->name, g->name);
+            message(C_INFO, tr("Already added"), tr("%s is part of %s and can't be removed here: there's no copy of the game " "without it on the SD card."), n->name, g->name);
             return;
         }
         U.act = ACT_DLC_REMOVE;
         U.dlg_color = C_WARN;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Remove DLC from %s?", g->name);
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Remove DLC from %s?"), g->name);
         if (dlc_count(g) > 3)
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "This removes all of %s's DLC (%d add-ons). Your save isn't touched.",
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This removes all of %s's DLC (%d add-ons). Your save isn't touched."),
                      g->name, dlc_count(g));
         else
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "This removes all of %s's DLC (%s). Your save isn't touched.", g->name,
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This removes all of %s's DLC (%s). Your save isn't touched."), g->name,
                      g->dlc_names[0] ? g->dlc_names : n->name);
         return;
     }
     if (!U.keys_path[0] && !nup_is_name(n->path) && !nsd_is_name(n->path)) {
         U.dlg = DLG_NONE;
-        message(C_WARN, "prod.keys is missing", "Put your console's prod.keys at SD:/switch/prod.keys.");
+        message(C_WARN, tr("prod.keys is missing"), tr("Put your console's prod.keys at SD:/switch/prod.keys."));
         return;
     }
     U.act = ACT_DLC_ADD;
@@ -4814,28 +4772,28 @@ static void convert_dlc(const DlcPlace *p) {
         if (U.nsps[i].kind == NSP_DLC && nsp_base_id(U.nsps[i].title_id) == nsp_base_id(n->title_id) &&
             !lib_has_file_dlc(g, U.nsps[i].path, U.nsps[i].title_id))
             U.dlc_all_n++;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Add DLC to %s?", g->name);
-    snprintf(U.dlg_body, sizeof(U.dlg_body), "%s will be added to %s. You can remove it again later.", n->name, g->name);
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Add DLC to %s?"), g->name);
+    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%s will be added to %s. You can remove it again later."), n->name, g->name);
     if (U.dlc_all_n > 1)
         snprintf(U.dlg_body + strlen(U.dlg_body), sizeof(U.dlg_body) - strlen(U.dlg_body),
-                 "\n\nOr press X to add all %d of its DLC on the SD card at once.", U.dlc_all_n);
+                 tr("\n\nOr press X to add all %d of its DLC on the SD card at once."), U.dlc_all_n);
     if (g->host >= 0)
         snprintf(U.dlg_body + strlen(U.dlg_body), sizeof(U.dlg_body) - strlen(U.dlg_body),
-                 "\n\nDon't do this while its host game is running.");
+                 tr("\n\nDon't do this while its host game is running."));
 }
 
 static void convert_activate(void) {
     NspInfo *n = &U.nsps[U.sel[TAB_CONVERT]];
     if (!n->inspected) nsp_inspect(n);
     if (n->kind != NSP_DLC) {
-        if (!n->ok) { message(C_BAD, "The dump cannot be used", "%s: %s", n->file, n->err); return; }
+        if (!n->ok) { message(C_BAD, tr("The dump cannot be used"), "%s: %s", n->file, n->err); return; }
         convert_dumps(n);
         return;
     }
-    if (!n->ok) { message(C_BAD, "The dump cannot be used", "%s: %s", n->file, n->err); return; }
+    if (!n->ok) { message(C_BAD, tr("The dump cannot be used"), "%s: %s", n->file, n->err); return; }
     dlc_places(n);
     if (!U.place_n) {
-        message(C_WARN, "Game not in the library", "Add the game (%016llX) to the library first.",
+        message(C_WARN, tr("Game not in the library"), tr("Add the game (%016llX) to the library first."),
                 (unsigned long long)nsp_base_id(n->title_id));
         return;
     }
@@ -4848,7 +4806,7 @@ static void convert_activate(void) {
         if (!dlc_place_has(&U.places[i], n->title_id)) U.place_sel = i;
     U.dlg = DLG_DLC_PICK;
     U.dlg_color = C_ACCENT;
-    snprintf(U.dlg_title, sizeof(U.dlg_title), "Which game is this DLC for?");
+    snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Which game is this DLC for?"));
 }
 
 static void draw_saves(void) {
@@ -4857,36 +4815,36 @@ static void draw_saves(void) {
     panel(c);
     int x = c.x + 20, w = c.w - 40, y = c.y + 20;
     char v[160], b[32];
-    snprintf(v, sizeof(v), "%s save", lib_host(L)->name);
+    snprintf(v, sizeof(v), tr("%s save"), lib_host(L)->name);
     gfx_text_ellipsis(FONT_TITLE, x, y, w, C_TEXT, v);
     y += 50;
-    info_row(x, y, w, "Play user", L->play_user_set ? L->play_user_name : "Not chosen (press Y)",
+    info_row(x, y, w, tr("Play user"), L->play_user_set ? L->play_user_name : tr("Not chosen (press Y)"),
              L->play_user_set ? C_TEXT : C_WARN);
     y += INFO_H;
     if (L->play_user_set)
         snprintf(v, sizeof(v), "%.8s\xe2\x80\xa6%s", L->play_user_hex, L->play_user_hex + 24);
     else snprintf(v, sizeof(v), "-");
-    info_row(x, y, w, "User ID", v, C_DIM);
+    info_row(x, y, w, tr("User ID"), v, C_DIM);
     y += INFO_H;
-    if (!L->play_user_has_save) snprintf(v, sizeof(v), "No save yet");
-    else if (!L->current_save_ok) snprintf(v, sizeof(v), "Could not read it");
+    if (!L->play_user_has_save) snprintf(v, sizeof(v), tr("No save yet"));
+    else if (!L->current_save_ok) snprintf(v, sizeof(v), tr("Could not read it"));
     else {
         fmt_bytes(L->current_save.bytes, b, sizeof(b));
-        snprintf(v, sizeof(v), "%d file%s, %s", L->current_save.files, L->current_save.files == 1 ? "" : "s", b);
+        snprintf(v, sizeof(v), tr("%d file%s, %s"), L->current_save.files, L->current_save.files == 1 ? "" : "s", b);
     }
-    info_row(x, y, w, "Now holds", v, L->current_save_ok ? C_TEXT : C_WARN);
+    info_row(x, y, w, tr("Now holds"), v, L->current_save_ok ? C_TEXT : C_WARN);
     y += INFO_H;
     int a = lib_active(L);
-    info_row(x, y, w, "Belongs to", a >= 0 ? L->games[a].name : "-", C_TEXT);
+    info_row(x, y, w, tr("Belongs to"), a >= 0 ? L->games[a].name : "-", C_TEXT);
     y += INFO_H + 18;
-    gfx_text(FONT_BODY_BOLD, x, y, C_TEXT, "Kept game saves");
+    gfx_text(FONT_BODY_BOLD, x, y, C_TEXT, tr("Kept game saves"));
     y += 38;
     int shown = 0;
     for (int i = 0; i < L->count && y < c.y + c.h - 120; i++) {
         const Game *g = &L->games[i];
         if (!g->slot) continue;
         fmt_bytes(g->slot_stats.bytes, b, sizeof(b));
-        snprintf(v, sizeof(v), "%d file%s, %s", g->slot_stats.files, g->slot_stats.files == 1 ? "" : "s", b);
+        snprintf(v, sizeof(v), tr("%d file%s, %s"), g->slot_stats.files, g->slot_stats.files == 1 ? "" : "s", b);
         int vw = gfx_text_width(FONT_SMALL, v);
         gfx_circle(x + 5, y + 15, 4, C_ACCENT);
         gfx_text_ellipsis(FONT_BODY, x + 20, y, w - 20 - vw - 16, C_TEXT, g->name);
@@ -4894,19 +4852,19 @@ static void draw_saves(void) {
         y += 34;
         shown++;
     }
-    if (!shown) gfx_text(FONT_SMALL, x, y, C_DIM, "None yet.");
+    if (!shown) gfx_text(FONT_SMALL, x, y, C_DIM, tr("None yet."));
     if (!L->play_user_set)
-        notice_bottom(c.x + 20, c.y + c.h - 20, c.w - 40, C_WARN, NULL, "Press Y to choose who plays.");
+        notice_bottom(c.x + 20, c.y + c.h - 20, c.w - 40, C_WARN, NULL, tr("Press Y to choose who plays."));
 
     Rect d = {RIGHT_X, LIST_Y, RIGHT_W, LIST_H - 8};
     panel(d);
-    snprintf(v, sizeof(v), "Backups (%d)", L->backup_count);
+    snprintf(v, sizeof(v), tr("Backups (%d)"), L->backup_count);
     gfx_text(FONT_TITLE, d.x + 20, d.y + 20, C_TEXT, v);
-    gfx_text(FONT_SMALL, d.x + 20, d.y + 60, C_DIM, "Made before every switch. The last 30 are kept.");
+    gfx_text(FONT_SMALL, d.x + 20, d.y + 60, C_DIM, tr("Made before every switch. The last 30 are kept."));
     const int rowh = 72, per = (d.h - 112) / rowh;
     ensure_visible(TAB_SAVES, L->backup_count, per);
     Rect area = {d.x + 10, d.y + 96, d.w - 20 - 10, per * rowh};
-    if (!L->backup_count) gfx_text_wrap(FONT_BODY, area.x + 10, area.y + 8, area.w - 16, 3, C_DIM, "No backups yet. Press X to make one now.");
+    if (!L->backup_count) gfx_text_wrap(FONT_BODY, area.x + 10, area.y + 8, area.w - 16, 3, C_DIM, tr("No backups yet. Press X to make one now."));
     list_rows(area, rowh, U.scroll[TAB_SAVES], L->backup_count, per, U.sel[TAB_SAVES]);
     for (int k = 0; k < per && U.scroll[TAB_SAVES] + k < L->backup_count; k++) {
         int i = U.scroll[TAB_SAVES] + k;
@@ -4915,7 +4873,7 @@ static void draw_saves(void) {
         int gi = find_game(bk->game);
         gfx_text(FONT_BODY, r.x + 18, r.y + 10, C_TEXT, bk->when);
         fmt_bytes(bk->st.bytes, b, sizeof(b));
-        snprintf(v, sizeof(v), "%s  \xe2\x80\xa2  %d file%s, %s", gi >= 0 ? L->games[gi].name : bk->game, bk->st.files,
+        snprintf(v, sizeof(v), tr("%s  \xe2\x80\xa2  %d file%s, %s"), gi >= 0 ? L->games[gi].name : bk->game, bk->st.files,
                  bk->st.files == 1 ? "" : "s", b);
         gfx_text_ellipsis(FONT_SMALL, r.x + 18, r.y + 42, r.w - 36, C_DIM, v);
 
@@ -4964,13 +4922,13 @@ static void load_mods(void) {
 }
 
 static void mod_state(const ModSet *s, int k, const char **tag, Color *c, const char **line) {
-    if (k < 0) { *tag = "Built in"; *c = C_WARN; *line = "Its folder is gone. Press X to take it off."; return; }
+    if (k < 0) { *tag = tr("Built in"); *c = C_WARN; *line = tr("Its folder is gone. Press X to take it off."); return; }
     const ModInfo *m = &s->mods[k];
-    if (m->problem[0]) { *tag = "Can't use"; *c = C_BAD; *line = m->problem; }
-    else if (m->on && m->applied) { *tag = "Built in"; *c = C_GOOD; *line = NULL; }
-    else if (m->on) { *tag = "On"; *c = C_WARN; *line = "Not built in yet. Press X."; }
-    else if (m->applied) { *tag = "Off"; *c = C_WARN; *line = "Still built in. Press X to take it out."; }
-    else { *tag = "Off"; *c = C_FAINT; *line = NULL; }
+    if (m->problem[0]) { *tag = tr("Can't use"); *c = C_BAD; *line = m->problem; }
+    else if (m->on && m->applied) { *tag = tr("Built in"); *c = C_GOOD; *line = NULL; }
+    else if (m->on) { *tag = tr("On"); *c = C_WARN; *line = tr("Not built in yet. Press X."); }
+    else if (m->applied) { *tag = tr("Off"); *c = C_WARN; *line = tr("Still built in. Press X to take it out."); }
+    else { *tag = tr("Off"); *c = C_FAINT; *line = NULL; }
 }
 
 static void draw_mods(void) {
@@ -4981,15 +4939,13 @@ static void draw_mods(void) {
         Rect c = {LEFT_X, LIST_Y, EDGE_X + EDGE_W - LEFT_X, LIST_H - 8};
         panel(c);
         int x = c.x + 28, w = c.w - 56, y = c.y + 28;
-        gfx_text(FONT_TITLE, x, y, C_TEXT, "No mods yet");
+        gfx_text(FONT_TITLE, x, y, C_TEXT, tr("No mods yet"));
         y += 56;
         char where[320];
-        snprintf(where, sizeof(where), "Put each mod in its own folder under SD:%s/<title ID>/, laid out as for "
-                 "LayeredFS: romfs/ for game files, exefs/ for code, exefs_patches/ for IPS and pchtxt patches.", MODS_DIR);
+        snprintf(where, sizeof(where), tr("Put each mod in its own folder under SD:%s/<title ID>/, laid out as for " "LayeredFS: romfs/ for game files, exefs/ for code, exefs_patches/ for IPS and pchtxt patches."), MODS_DIR);
         y += gfx_text_wrap(FONT_BODY, x, y, w, 4, C_DIM, where) + 18;
         gfx_text_wrap(FONT_BODY, x, y, w, 4, C_DIM,
-                      "SeedSwap builds them into the game's files, so they work in any host, for Switch 1 and "
-                      "Switch 2 games. The title ID is on the game's Library page.");
+                      tr("SeedSwap builds them into the game's files, so they work in any host, for Switch 1 and " "Switch 2 games. The title ID is on the game's Library page."));
         return;
     }
     const int rowh = 76, per = LIST_H / rowh;
@@ -5008,7 +4964,7 @@ static void draw_mods(void) {
         int tw = gfx_text_width(FONT_SMALL, tag) + 22, bx = r.x + r.w - 16 - tw;
         pill(bx, r.y + 12, tag, tint(c, 45), c);
         gfx_text_ellipsis(FONT_BODY, r.x + 78, r.y + 12, bx - (r.x + 78) - 10, C_TEXT,
-                          mr->mod >= 0 ? s->mods[mr->mod].name : "Mods built in");
+                          mr->mod >= 0 ? s->mods[mr->mod].name : tr("Mods built in"));
         gfx_text_ellipsis(FONT_SMALL, r.x + 78, r.y + 44, r.w - 94, C_DIM, g->name);
     }
     scrollbar(area, U.scroll[TAB_MODS], U.mod_row_count, per);
@@ -5020,7 +4976,7 @@ static void draw_mods(void) {
     const ModInfo *m = mr->mod >= 0 ? &s->mods[mr->mod] : NULL;
     bool kai = row_kaihen(mr->game) != NULL;
     int x = d.x + 20, w = d.w - 40, y = d.y + 20;
-    y += gfx_text_wrap(FONT_TITLE, x, y, w, 2, C_TEXT, m ? m->name : "Mods built in");
+    y += gfx_text_wrap(FONT_TITLE, x, y, w, 2, C_TEXT, m ? m->name : tr("Mods built in"));
     gfx_text_ellipsis(FONT_BODY, x, y + 2, w, C_DIM, g->name);
     y += gfx_line_height(FONT_BODY) + 12;
     const char *tag, *line;
@@ -5032,40 +4988,40 @@ static void draw_mods(void) {
     if (m) {
         if (m->romfs_files) {
             fmt_bytes(m->romfs_bytes, a, sizeof(a));
-            snprintf(v, sizeof(v), "%d file%s, %s", m->romfs_files, m->romfs_files == 1 ? "" : "s", a);
-        } else snprintf(v, sizeof(v), "None");
-        info_row(x, y, w, "Game files", v, m->romfs_files ? C_TEXT : C_DIM);
+            snprintf(v, sizeof(v), tr("%d file%s, %s"), m->romfs_files, m->romfs_files == 1 ? "" : "s", a);
+        } else snprintf(v, sizeof(v), tr("None"));
+        info_row(x, y, w, tr("Game files"), v, m->romfs_files ? C_TEXT : C_DIM);
         y += INFO_H;
         v[0] = 0;
-        if (m->patches) snprintf(v, sizeof(v), "%d patch%s", m->patches, m->patches == 1 ? "" : "es");
+        if (m->patches) snprintf(v, sizeof(v), tr("%d patch%s"), m->patches, m->patches == 1 ? "" : "es");
         if (m->modules)
-            snprintf(v + strlen(v), sizeof(v) - strlen(v), "%s%d module%s", v[0] ? ", " : "", m->modules,
+            snprintf(v + strlen(v), sizeof(v) - strlen(v), tr("%s%d module%s"), v[0] ? ", " : "", m->modules,
                      m->modules == 1 ? "" : "s");
-        info_row(x, y, w, "Code", v[0] ? v : "None", v[0] ? C_TEXT : C_DIM);
+        info_row(x, y, w, tr("Code"), v[0] ? v : tr("None"), v[0] ? C_TEXT : C_DIM);
         y += INFO_H;
     }
     int usable = 0;
     for (int i = 0; i < s->count; i++) usable += !s->mods[i].problem[0];
-    snprintf(v, sizeof(v), "%d of %d %s", s->applied, usable, kai ? "in kaiHEN's folder" : "built in");
-    info_row(x, y, w, "This game", v, C_TEXT);
+    snprintf(v, sizeof(v), tr("%d of %d %s"), s->applied, usable, kai ? tr("in kaiHEN's folder") : tr("built in"));
+    info_row(x, y, w, tr("This game"), v, C_TEXT);
     y += INFO_H;
     snprintf(v, sizeof(v), "%016llX", (unsigned long long)g->title_id);
-    info_row(x, y, w, "Folder", v, C_DIM);
+    info_row(x, y, w, tr("Folder"), v, C_DIM);
     y += INFO_H;
     const char *why = row_blocker(mr->game), *nt = NULL, *nb = NULL;
     char body[300];
     Color nc = C_INFO;
     int on = mods_on(s);
-    if (why) nt = kai ? "Can't copy yet" : "Can't build in yet", nb = why, nc = C_WARN;
-    else if (s->partial) nt = "Stopped part way", nb = "Press X to build the mods in again.", nc = C_WARN;
-    else if (m && m->problem[0]) nt = "Can't use this mod", nb = m->problem, nc = C_BAD;
+    if (why) nt = kai ? tr("Can't copy yet") : tr("Can't build in yet"), nb = why, nc = C_WARN;
+    else if (s->partial) nt = tr("Stopped part way"), nb = tr("Press X to build the mods in again."), nc = C_WARN;
+    else if (m && m->problem[0]) nt = tr("Can't use this mod"), nb = m->problem, nc = C_BAD;
     else if (s->pending) {
         if (on && kai)
-            snprintf(body, sizeof(body), "Press X to copy %d mod%s into kaiHEN's folder for %s.", on, on == 1 ? "" : "s",
+            snprintf(body, sizeof(body), tr("Press X to copy %d mod%s into kaiHEN's folder for %s."), on, on == 1 ? "" : "s",
                      g->name);
-        else if (on) snprintf(body, sizeof(body), "Press X to build %d mod%s into %s.", on, on == 1 ? "" : "s", g->name);
-        else snprintf(body, sizeof(body), "Press X to take the mods off %s.", g->name);
-        nt = "Changes waiting", nb = body;
+        else if (on) snprintf(body, sizeof(body), tr("Press X to build %d mod%s into %s."), on, on == 1 ? "" : "s", g->name);
+        else snprintf(body, sizeof(body), tr("Press X to take the mods off %s."), g->name);
+        nt = tr("Changes waiting"), nb = body;
     }
     int note_bottom = d.y + d.h - 20;
     if (nb) {
@@ -5076,12 +5032,10 @@ static void draw_mods(void) {
         gfx_text_wrap(FONT_SMALL, x, y + 8, w, 2, c == C_FAINT ? C_DIM : c, line);
     else if (kai && !nb && note_bottom - y > 60)
         gfx_text_wrap(FONT_SMALL, x, y + 8, w, 3, C_DIM,
-                      "This game runs as itself: kaiHEN reads its mods when it starts. kaiHEN can't patch code "
-                      "stored with ZBIC, as most Switch 2 games have it.");
+                      tr("This game runs as itself: kaiHEN reads its mods when it starts. kaiHEN can't patch code " "stored with ZBIC, as most Switch 2 games have it."));
     else if (ADD_TO_HOME && !kai && !lib_self_hosted(L, g) && home_is_ours(g->title_id) && note_bottom - y > 60)
         gfx_text_wrap(FONT_SMALL, x, y + 8, w, 3, C_DIM,
-                      "From HOME the game reads its installed files. For mods there, make it a host (-) and switch "
-                      "this copy into it.");
+                      tr("From HOME the game reads its installed files. For mods there, make it a host (-) and switch " "this copy into it."));
 }
 
 static void mods_toggle(void) {
@@ -5093,7 +5047,7 @@ static void mods_toggle(void) {
     if (m->problem[0]) { message(C_WARN, m->name, "%s", m->problem); return; }
     const KaihenTitle *kt = row_kaihen(mr->game);
     if (kt ? !mods_set_on(kt->rec, m->name, !m->on) : !lib_mods_set_on(&U.lib, mr->game, m->name, !m->on)) {
-        message(C_BAD, "Not changed", "mods.ini could not be written.");
+        message(C_BAD, tr("Not changed"), tr("mods.ini could not be written."));
         return;
     }
     m->on = !m->on;
@@ -5109,10 +5063,10 @@ static void mods_confirm(void) {
     const char *why = row_blocker(gi);
     bool kai = row_kaihen(gi) != NULL;
     (void)L;
-    if (why) { message(C_WARN, kai ? "Can't copy yet" : "Can't build in yet", "%s", why); return; }
+    if (why) { message(C_WARN, kai ? tr("Can't copy yet") : tr("Can't build in yet"), "%s", why); return; }
     int on = mods_on(s);
     if (!on && !s->applied && !s->partial) {
-        message(C_INFO, "Nothing to build in", "Turn a mod on with A first.");
+        message(C_INFO, tr("Nothing to build in"), tr("Turn a mod on with A first."));
         return;
     }
     int64_t bytes = 0;
@@ -5125,19 +5079,17 @@ static void mods_confirm(void) {
     U.act_arg = gi;
     U.dlg_color = C_ACCENT;
     if (on && kai) {
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Copy mods for %s?", g->name);
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%d mod%s go%s into kaiHEN's folder for the game%s%s%s. kaiHEN loads "
-                 "them when the game starts. Mods that are off come out again.\n\nB stops it.", on, on == 1 ? "" : "s",
-                 on == 1 ? "es" : "", bytes ? " (" : "", bytes ? size : "", bytes ? " to copy)" : "");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Copy mods for %s?"), g->name);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%d mod%s go%s into kaiHEN's folder for the game%s%s%s. kaiHEN loads " "them when the game starts. Mods that are off come out again.\n\nB stops it."), on, on == 1 ? "" : "s",
+                 on == 1 ? "es" : "", bytes ? " (" : "", bytes ? size : "", bytes ? tr(" to copy)") : "");
     } else if (on) {
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Build mods into %s?", g->name);
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "%d mod%s go%s into the game's files on the SD card%s%s%s. Mods that "
-                 "are off come out again.\n\nB stops it.", on, on == 1 ? "" : "s", on == 1 ? "es" : "",
-                 bytes ? " (" : "", bytes ? size : "", bytes ? " to copy)" : "");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Build mods into %s?"), g->name);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("%d mod%s go%s into the game's files on the SD card%s%s%s. Mods that " "are off come out again.\n\nB stops it."), on, on == 1 ? "" : "s", on == 1 ? "es" : "",
+                 bytes ? " (" : "", bytes ? size : "", bytes ? tr(" to copy)") : "");
     } else {
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Take the mods off %s?", g->name);
-        snprintf(U.dlg_body, sizeof(U.dlg_body), kai ? "SeedSwap's copies come out of kaiHEN's folder."
-                                                     : "The game goes back to its own files.");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Take the mods off %s?"), g->name);
+        snprintf(U.dlg_body, sizeof(U.dlg_body), kai ? tr("SeedSwap's copies come out of kaiHEN's folder.")
+                                                     : tr("The game goes back to its own files."));
     }
 }
 
@@ -5171,7 +5123,7 @@ static void draw_log(void) {
         if (!nl) break;
         p = nl + 1;
     }
-    if (!U.log_lines) gfx_text(FONT_BODY, d.x + 24, d.y + 24, C_DIM, "Nothing logged yet.");
+    if (!U.log_lines) gfx_text(FONT_BODY, d.x + 24, d.y + 24, C_DIM, tr("Nothing logged yet."));
     scrollbar((Rect){d.x + d.w - 20, d.y + 54, 0, d.h - 74}, max_scroll - U.log_scroll, U.log_lines, per);
 }
 
@@ -5186,8 +5138,8 @@ static void usb_page_draw(void);
 
 void ui_draw(void) {
     if (U.dlg == DLG_NONE && lib_cleanup_note()[0]) {
-        message(C_ACCENT, "Old loader cleaned up", "%s%s", lib_cleanup_note(),
-                U.lib.old_loader_gone ? "\n\nRestart the console to turn kaiHEN's LayeredFS on." : "");
+        message(C_ACCENT, tr("Old loader cleaned up"), "%s%s", lib_cleanup_note(),
+                U.lib.old_loader_gone ? tr("\n\nRestart the console to turn kaiHEN's LayeredFS on.") : "");
         lib_cleanup_note_clear();
     }
     gfx_clear_gradient(C_BG_TOP, C_BG);
@@ -5201,33 +5153,33 @@ void ui_draw(void) {
     case TAB_LIBRARY: {
         draw_library();
         bool add = U.lib.count && U.lib.games[U.sel[TAB_LIBRARY]].unknown;
-        Hint h[] = {{"A", add ? "Choose" : "Switch"}, {"X", "Patches"}, {"Y", "Delete"}, {"-", "Hosts"}, {"LR", "Pages"},
-                    {"+", "Exit"}};
+        Hint h[] = {{"A", add ? tr("Choose") : tr("Switch")}, {"X", tr("Patches")}, {"Y", tr("Delete")}, {"-", tr("Hosts")}, {"LR", tr("Pages")},
+                    {"+", tr("Exit")}};
         draw_footer(h, 6);
         break;
     }
     case TAB_CONVERT: {
         draw_convert();
         bool dlc = U.nsp_count && U.nsps[U.sel[TAB_CONVERT]].kind == NSP_DLC;
-        Hint h[] = {{"A", dlc ? "Add / remove DLC" : "Convert"}, {"Y", "Refresh"}, {"LR", "Pages"}, {"+", "Exit"}};
+        Hint h[] = {{"A", dlc ? tr("Add / remove DLC") : tr("Convert")}, {"Y", tr("Refresh")}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
         draw_footer(U.nsp_count ? h : h + 1, U.nsp_count ? 4 : 3);
         break;
     }
     case TAB_HOME: {
         draw_home();
-        const char *a = U.sel[TAB_HOME] >= U.home_count ? "Add to HOME" : "Choose";
+        const char *a = U.sel[TAB_HOME] >= U.home_count ? tr("Add to HOME") : tr("Choose");
         if (U.vl_hidden) {
-            Hint h[] = {{"A", a}, {"Y", "Show update notices"}, {"LR", "Pages"}, {"+", "Exit"}};
+            Hint h[] = {{"A", a}, {"Y", tr("Show update notices")}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
             draw_footer(h, 4);
         } else {
-            Hint h[] = {{"A", a}, {"LR", "Pages"}, {"+", "Exit"}};
+            Hint h[] = {{"A", a}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
             draw_footer(h, 3);
         }
         break;
     }
     case TAB_SAVES: {
         draw_saves();
-        Hint h[] = {{"A", "Restore"}, {"X", "Back up now"}, {"Y", "Play user"}, {"LR", "Pages"}, {"+", "Exit"}};
+        Hint h[] = {{"A", tr("Restore")}, {"X", tr("Back up now")}, {"Y", tr("Play user")}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
         draw_footer(h, 5);
         break;
     }
@@ -5235,22 +5187,22 @@ void ui_draw(void) {
         draw_mods();
         const ModRow *mr = U.mod_row_count ? &U.mod_rows[U.sel[TAB_MODS]] : NULL;
         bool on = mr && mr->mod >= 0 && U.mod_sets[mr->game].mods[mr->mod].on;
-        Hint h[] = {{"A", on ? "Turn off" : "Turn on"}, {"X", mr && row_kaihen(mr->game) ? "Copy" : "Build in"},
-                    {"Y", "Refresh"}, {"LR", "Pages"},
-                    {"+", "Exit"}};
+        Hint h[] = {{"A", on ? tr("Turn off") : tr("Turn on")}, {"X", mr && row_kaihen(mr->game) ? tr("Copy") : tr("Build in")},
+                    {"Y", tr("Refresh")}, {"LR", tr("Pages")},
+                    {"+", tr("Exit")}};
         bool a = mr && mr->mod >= 0 && !U.mod_sets[mr->game].mods[mr->mod].problem[0];
         draw_footer(!mr ? h + 2 : a ? h : h + 1, !mr ? 3 : a ? 5 : 4);
         break;
     }
     case TAB_MTP: {
         usb_page_draw();
-        Hint h[] = {{"A", mtp_install_running() ? "Stop" : "Start"}, {"LR", "Pages"}, {"+", "Exit"}};
+        Hint h[] = {{"A", mtp_install_running() ? tr("Stop") : tr("Start")}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
         draw_footer(h, mtp_install_busy() ? 1 : 3);
         break;
     }
     case TAB_LOG: {
         draw_log();
-        Hint h[] = {{"X", "Check for updates"}, {"Y", "Reload"}, {"LR", "Pages"}, {"+", "Exit"}};
+        Hint h[] = {{"X", tr("Check for updates")}, {"Y", tr("Reload")}, {"LR", tr("Pages")}, {"+", tr("Exit")}};
         draw_footer(h, 4);
         break;
     }
@@ -5263,27 +5215,24 @@ static void usb_page_draw(void) {
     Rect d = {280, 100, 970, 532};
     gfx_round(d, 16, RGBA(255, 255, 255, 9));
     int x = d.x + 28, y = d.y + 24, w = d.w - 56;
-    gfx_text(FONT_TITLE, x, y, HEX(0xffffff), "Install over USB");
+    gfx_text(FONT_TITLE, x, y, HEX(0xffffff), tr("Install over USB"));
     y += 54;
     if (!mtp_install_running()) {
-        gfx_text_wrap(FONT_BODY, x, y, w, 3, HEX(0xa4a4a6), "Connect the console to a computer with a USB cable and press A.");
+        gfx_text_wrap(FONT_BODY, x, y, w, 3, HEX(0xa4a4a6), tr("Connect the console to a computer with a USB cable and press A."));
         return;
     }
     bool slow = mtp_install_slow_sd();
-    const char *sd = slow ? "Add Home (SD, slower)" : "Add Home (SD)";
+    const char *sd = slow ? tr("Add Home (SD, slower)") : tr("Add Home (SD)");
     char text[400];
-    snprintf(text, sizeof(text), "On the computer, copy a game into %s or Add Home (Internal): .nup, .nsd, .nsp, .nsz, .xci "
-             "or .xcz. Send its update and DLC with it. A .nup goes on HOME as it arrives; the others are copied to the SD "
-             "card first.", sd);
+    snprintf(text, sizeof(text), tr("On the computer, copy a game into %s or Add Home (Internal): .nup, .nsd, .nsp, .nsz, .xci " "or .xcz. Send its update and DLC with it. A .nup goes on HOME as it arrives; the others are copied to the SD " "card first."), sd);
     y += gfx_text_wrap(FONT_BODY, x, y, w, 4, HEX(0xa4a4a6), text) + 12;
     if (slow) {
-        snprintf(text, sizeof(text), "This SD card isn't a microSD Express card. Games sent to %s are copied to the card, "
-                 "go into the library and run from there. That takes longer.", sd);
+        snprintf(text, sizeof(text), tr("This SD card isn't a microSD Express card. Games sent to %s are copied to the card, " "go into the library and run from there. That takes longer."), sd);
         y += gfx_text_wrap(FONT_BODY, x, y, w, 3, HEX(0xffcc66), text) + 12;
     }
     if (!U.keys_path[0])
         y += gfx_text_wrap(FONT_BODY, x, y, w, 2, HEX(0xffcc66),
-                           ".nsp, .nsz, .xci and .xcz need prod.keys at SD:/switch/prod.keys.") + 12;
+                           tr(".nsp, .nsz, .xci and .xcz need prod.keys at SD:/switch/prod.keys.")) + 12;
     char status[1200];
     mtp_install_status(status, sizeof(status));
     gfx_text_wrap(FONT_BODY, x, y, w, 6, HEX(0xffffff), status);
@@ -5312,7 +5261,7 @@ static bool usb_drop(const char *path) {
 
 static void usb_kept(void) {
     size_t n = strlen(U.dlg_body);
-    snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, "\n\nThe file you sent stays in SD:%s.", NSP_DIR);
+    snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, tr("\n\nThe file you sent stays in SD:%s."), NSP_DIR);
 }
 
 static void usb_delete(const char *path) {
@@ -5323,8 +5272,7 @@ static void usb_delete(const char *path) {
 static void usb_game(int idx, const UsbItem *it) {
     NspInfo *n = &U.nsps[idx];
     if (!nup_is_name(n->path) && !U.keys_path[0]) {
-        message(C_WARN, "prod.keys is missing", "%s can't go on HOME without your console's prod.keys at "
-                "SD:/switch/prod.keys.", it->name);
+        message(C_WARN, tr("prod.keys is missing"), tr("%s can't go on HOME without your console's prod.keys at " "SD:/switch/prod.keys."), it->name);
         usb_kept();
         return;
     }
@@ -5352,7 +5300,7 @@ static void usb_game(int idx, const UsbItem *it) {
 static void usb_game_resume(void) {
     const UsbItem *it = &U.app_pick_usb_item;
     if (U.dlg != DLG_CONFIRM || U.act != ACT_HOME_ADD) {
-        if (U.dlg != DLG_MESSAGE) message(C_BAD, "Not added", "%s couldn't be put on HOME.", it->name);
+        if (U.dlg != DLG_MESSAGE) message(C_BAD, tr("Not added"), tr("%s couldn't be put on HOME."), it->name);
         usb_kept();
         U.app_pick_usb = false;
         return;
@@ -5362,8 +5310,8 @@ static void usb_game_resume(void) {
     if (!U.home_ok[w]) {
         home_stub_drop();
         U.home_nup[0] = 0;
-        message(C_BAD, "Not added", "%s can't go on HOME %s: %s", U.home_info[w].name[0] ? U.home_info[w].name : it->name,
-                w == HOME_NAND ? "in system memory" : "from the SD card", U.home_why[w]);
+        message(C_BAD, tr("Not added"), tr("%s can't go on HOME %s: %s"), U.home_info[w].name[0] ? U.home_info[w].name : it->name,
+                w == HOME_NAND ? tr("in system memory") : tr("from the SD card"), U.home_why[w]);
         usb_kept();
         U.app_pick_usb = false;
         return;
@@ -5384,7 +5332,7 @@ static void usb_game_resume(void) {
     }
     if (!app_rows_added()) {
         size_t n = strlen(U.dlg_body);
-        snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, "\n\nThe file holds other games too, so it stays in SD:%s.", NSP_DIR);
+        snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, tr("\n\nThe file holds other games too, so it stays in SD:%s."), NSP_DIR);
     } else if (file_any_dlc_left(it->path)) usb_kept();
     else usb_delete(it->path);
     if (update[0] && strcmp(update, it->path) && path_update_only(update) && usb_drop(update)) usb_delete(update);
@@ -5414,8 +5362,7 @@ static void usb_dlc(int idx, const UsbItem *first) {
     for (int i = 0; i < U.home_count && nto < 4; i++)
         if (usb_dlc_for(&U.home_installs[i], dlc)) to[nto++] = U.home_installs[i].app_id;
     if (!nto) {
-        message(C_WARN, "DLC not added", "%s needs its game on HOME first. Send the game with it, or add the game to "
-                "HOME and send the DLC again.", first->name);
+        message(C_WARN, tr("DLC not added"), tr("%s needs its game on HOME first. Send the game with it, or add the game to " "HOME and send the DLC again."), first->name);
         usb_kept();
         return;
     }
@@ -5458,7 +5405,7 @@ static void usb_dlc(int idx, const UsbItem *first) {
                 run_action();
             }
         } else {
-            message(C_INFO, "No DLC to add", "%s already has this DLC.", U.home.name);
+            message(C_INFO, tr("No DLC to add"), tr("%s already has this DLC."), U.home.name);
         }
         reload();
         bool failed = tried && U.dlg_color != C_ACCENT;
@@ -5484,7 +5431,7 @@ static void usb_dlc(int idx, const UsbItem *first) {
     }
     if (kept) {
         size_t n = strlen(U.dlg_body);
-        snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, "\n\nDLC that wasn't added stays in SD:%s.", NSP_DIR);
+        snprintf(U.dlg_body + n, sizeof(U.dlg_body) - n, tr("\n\nDLC that wasn't added stays in SD:%s."), NSP_DIR);
     }
     reload();
 }
@@ -5501,7 +5448,7 @@ static bool usb_next(void) {
         g_usb_n = mtp_install_take(g_usb, (int)(sizeof(g_usb) / sizeof(*g_usb)));
         if (!g_usb_n) return false;
         mtp_install_ui_busy(true);
-        begin_progress("Reading what was sent");
+        begin_progress(tr("Reading what was sent"));
         reload();
         int rank[64];
         for (int i = 0; i < g_usb_n; i++) rank[i] = usb_rank(&g_usb[i]);
@@ -5522,12 +5469,12 @@ static bool usb_next(void) {
     reload();
     int k = usb_nsp(it.path);
     if (k < 0) {
-        message(C_BAD, "Not added", "%s isn't on the SD card any more.", it.name);
+        message(C_BAD, tr("Not added"), tr("%s isn't on the SD card any more."), it.name);
     } else {
         NspInfo *n = &U.nsps[k];
         if (!n->inspected) nsp_inspect(n);
         if (!n->ok) {
-            message(C_BAD, "Not added", "%s can't be read: %s", it.name, n->err);
+            message(C_BAD, tr("Not added"), tr("%s can't be read: %s"), it.name, n->err);
             usb_kept();
         } else if (n->kind == NSP_DLC) {
             usb_dlc(k, &it);
@@ -5571,7 +5518,7 @@ bool ui_input(uint64_t b) {
         if (b & BTN_A) app_pick_choose();
         else if (b & BTN_B) {
             if (U.app_pick_usb) {
-                message(C_WARN, "Cancelled", "%s was not added.", U.app_pick_usb_item.name);
+                message(C_WARN, tr("Cancelled"), tr("%s was not added."), U.app_pick_usb_item.name);
                 usb_kept();
                 U.app_pick_usb = false;
             } else U.dlg = DLG_NONE;
@@ -5716,9 +5663,8 @@ bool ui_input(uint64_t b) {
             U.act = ACT_HOME_REPAIR;
             U.dlg = DLG_CONFIRM;
             U.dlg_color = C_ACCENT;
-            snprintf(U.dlg_title, sizeof(U.dlg_title), "Repair %s on HOME?", U.home.name);
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "Its HOME entry is made again. Its files and save "
-                     "stay. Use this when HOME says the game's data is corrupted.");
+            snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Repair %s on HOME?"), U.home.name);
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Its HOME entry is made again. Its files and save " "stay. Use this when HOME says the game's data is corrupted."));
         }
         else if ((b & BTN_A) && U.home_action_sel == 4) {
             bool broken = home_broken(&U.home), code_only = home_code_only(&U.home);
@@ -5727,21 +5673,18 @@ bool ui_input(uint64_t b) {
             U.dlg = DLG_CONFIRM;
             U.dlg_color = C_ACCENT;
             if (broken) {
-                snprintf(U.dlg_title, sizeof(U.dlg_title), "Repair %s?", U.home.name);
-                snprintf(U.dlg_body, sizeof(U.dlg_body), "This reinstalls the whole game in system memory from its "
-                         "library copy, with its host's signature. Its save and HOME entry stay.");
+                snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Repair %s?"), U.home.name);
+                snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This reinstalls the whole game in system memory from its " "library copy, with its host's signature. Its save and HOME entry stay."));
             } else {
-                snprintf(U.dlg_title, sizeof(U.dlg_title), "Move %s to %s?", U.home.name,
-                         to == HOME_NAND ? "system memory" : "the SD card");
+                snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Move %s to %s?"), U.home.name,
+                         to == HOME_NAND ? tr("system memory") : tr("the SD card"));
                 if (code_only && to == HOME_NAND)
-                    snprintf(U.dlg_body, sizeof(U.dlg_body), "This installs the whole game in system memory from its "
-                             "library copy, then removes its old HOME install. Its save and HOME entry stay. Its library "
-                             "copy on the SD card isn't needed afterwards.");
+                    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This installs the whole game in system memory from its " "library copy, then removes its old HOME install. Its save and HOME entry stay. Its library "
+                             "copy on the SD card isn't needed afterwards."));
                 else
-                    snprintf(U.dlg_body, sizeof(U.dlg_body), "Its installed files are copied to %s, then removed from %s. "
-                             "Its save and HOME entry stay.%s", to == HOME_NAND ? "system memory" : "the SD card",
-                             U.home.where == HOME_NAND ? "system memory" : "the SD card",
-                             code_only ? "\n\nIts game files stay in its library copy on the SD card." : "");
+                    snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Its installed files are copied to %s, then removed from %s. " "Its save and HOME entry stay.%s"), to == HOME_NAND ? tr("system memory") : tr("the SD card"),
+                             U.home.where == HOME_NAND ? tr("system memory") : tr("the SD card"),
+                             code_only ? tr("\n\nIts game files stay in its library copy on the SD card.") : "");
             }
         } else if (b & BTN_A) {
             bool rm = U.home_action_sel == 6;
@@ -5749,13 +5692,12 @@ bool ui_input(uint64_t b) {
             U.dlg = DLG_CONFIRM;
             U.dlg_color = rm ? C_WARN : C_ACCENT;
             if (rm) {
-                snprintf(U.dlg_title, sizeof(U.dlg_title), "Remove %s from HOME?", U.home.name);
-                snprintf(U.dlg_body, sizeof(U.dlg_body), "Its save there is kept.%s",
-                         hosts_find(&U.lib.hs, U.home.app_id) >= 0 ? " Its files go back to the library." : "");
+                snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Remove %s from HOME?"), U.home.name);
+                snprintf(U.dlg_body, sizeof(U.dlg_body), tr("Its save there is kept.%s"),
+                         hosts_find(&U.lib.hs, U.home.app_id) >= 0 ? tr(" Its files go back to the library.") : "");
             } else {
-                snprintf(U.dlg_title, sizeof(U.dlg_title), "Hide the update notice of %s?", U.home.name);
-                snprintf(U.dlg_body, sizeof(U.dlg_body), "The console then takes version %u as the newest, so HOME "
-                         "stops asking to update it. Y on the HOME page undoes it.", U.home.entry_version);
+                snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Hide the update notice of %s?"), U.home.name);
+                snprintf(U.dlg_body, sizeof(U.dlg_body), tr("The console then takes version %u as the newest, so HOME " "stops asking to update it. Y on the HOME page undoes it."), U.home.entry_version);
             }
         } else if (b & BTN_B) U.dlg = DLG_NONE;
         return true;
@@ -5836,15 +5778,14 @@ bool ui_input(uint64_t b) {
             U.act = ACT_MTP_STOP;
             U.dlg = DLG_CONFIRM;
             U.dlg_color = C_BAD;
-            snprintf(U.dlg_title, sizeof(U.dlg_title), "Stop the install?");
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "The game isn't on HOME yet. Whatever was copied so far is "
-                     "deleted.");
+            snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Stop the install?"));
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("The game isn't on HOME yet. Whatever was copied so far is " "deleted."));
         } else if (mtp_install_running()) {
             mtp_install_stop();
             reload();
         } else {
             char err[300];
-            if (!mtp_install_start(err, sizeof(err))) message(C_BAD, "USB install could not start", "%s", err);
+            if (!mtp_install_start(err, sizeof(err))) message(C_BAD, tr("USB install could not start"), "%s", err);
         }
         return true;
     }
@@ -5897,8 +5838,8 @@ bool ui_input(uint64_t b) {
         U.dlg = DLG_CONFIRM;
         U.act = ACT_HOME_RESTORE_LIST;
         U.dlg_color = C_WARN;
-        snprintf(U.dlg_title, sizeof(U.dlg_title), "Show update notices again?");
-        snprintf(U.dlg_body, sizeof(U.dlg_body), "HOME offers updates again for the games SeedSwap hid them for.");
+        snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Show update notices again?"));
+        snprintf(U.dlg_body, sizeof(U.dlg_body), tr("HOME offers updates again for the games SeedSwap hid them for."));
         return true;
     }
     if (U.tab == TAB_MODS && (b & BTN_A)) mods_toggle();
@@ -5908,20 +5849,19 @@ bool ui_input(uint64_t b) {
             U.act = ACT_BACKUP;
             run_action();
         } else if ((b & BTN_X) && !U.lib.play_user_set) {
-            message(C_WARN, "No play user", "Press Y to choose who plays first.");
+            message(C_WARN, tr("No play user"), tr("Press Y to choose who plays first."));
         } else if ((b & BTN_X)) {
-            message(C_WARN, "Nothing to back up", "%s has no %s save yet.", U.lib.play_user_name, lib_host(&U.lib)->name);
+            message(C_WARN, tr("Nothing to back up"), tr("%s has no %s save yet."), U.lib.play_user_name, lib_host(&U.lib)->name);
         } else if ((b & BTN_A) && U.lib.backup_count && !U.lib.play_user_set) {
-            message(C_WARN, "No play user", "Press Y to choose who plays first.");
+            message(C_WARN, tr("No play user"), tr("Press Y to choose who plays first."));
         } else if ((b & BTN_A) && U.lib.backup_count) {
             const Backup *bk = &U.lib.backups[U.sel[TAB_SAVES]];
             U.dlg = DLG_CONFIRM;
             U.act = ACT_RESTORE;
             U.act_arg = U.sel[TAB_SAVES];
             U.dlg_color = C_WARN;
-            snprintf(U.dlg_title, sizeof(U.dlg_title), "Restore the backup from %s?", bk->when);
-            snprintf(U.dlg_body, sizeof(U.dlg_body), "This replaces the current save with the backup (%d file%s). The "
-                     "current save is backed up first.\n\nOnly restore a backup of the game that's active now.",
+            snprintf(U.dlg_title, sizeof(U.dlg_title), tr("Restore the backup from %s?"), bk->when);
+            snprintf(U.dlg_body, sizeof(U.dlg_body), tr("This replaces the current save with the backup (%d file%s). The " "current save is backed up first.\n\nOnly restore a backup of the game that's active now."),
                      bk->st.files, bk->st.files == 1 ? "" : "s");
         }
     }

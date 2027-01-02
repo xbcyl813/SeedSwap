@@ -4,6 +4,7 @@
  * compat/test_engine.py (whole runs) and compat/test_a64.py (single
  * instructions). */
 #include "a64.h"
+#include "../i18n.h"
 
 #include <string.h>
 
@@ -34,13 +35,13 @@ const char *a64_error_text(int code) {
     switch (code) {
     case A64_OK: return "running";
     case A64_HALT: return "finished";
-    case A64_ERR_UNDEFINED: return "unsupported instruction";
-    case A64_ERR_MEMORY: return "memory access outside the image";
-    case A64_ERR_STEPS: return "too many instructions";
-    case A64_ERR_SVC: return "unexpected system call";
-    case A64_ERR_REGIONS: return "too many memory regions";
+    case A64_ERR_UNDEFINED: return tr("unsupported instruction");
+    case A64_ERR_MEMORY: return tr("memory access outside the image");
+    case A64_ERR_STEPS: return tr("too many instructions");
+    case A64_ERR_SVC: return tr("unexpected system call");
+    case A64_ERR_REGIONS: return tr("too many memory regions");
     case A64_ERR_STOPPED: return "stopped";
-    default: return "unknown error";
+    default: return tr("unknown error");
     }
 }
 

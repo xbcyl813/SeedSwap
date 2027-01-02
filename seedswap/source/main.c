@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "compat_game.h"
 #include "gfx.h"
+#include "i18n.h"
 #include "model.h"
 #include "platform.h"
 #include "ui.h"
@@ -14,6 +15,7 @@ int main(void) {
     lib_log_error_reports();
     char err[200];
     compat_ensure_patcher(true, err, sizeof(err));
+    i18n_init();
     ui_init();
     while (plat_loop()) {
         if (!ui_input(plat_buttons_down())) break;

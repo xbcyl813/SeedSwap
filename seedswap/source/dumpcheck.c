@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "dumpcheck.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -308,13 +309,13 @@ static DlcVerdict judge(const DlcPack *pack, const DlcPack *others, int n, char 
     int count = 0;
     char *mine = romfs_names(pack->image, pack->size, &count);
     if (!mine) {
-        snprintf(msg, msgn, "%s is a bad dump: it isn't signed by Nintendo and can't be read. Get a good dump of it.",
+        snprintf(msg, msgn, tr("%s is a bad dump: it isn't signed by Nintendo and can't be read. Get a good dump of it."),
                  pack->name);
         return DLC_REFUSE;
     }
     if (!count) {
         free(mine);
-        snprintf(msg, msgn, "%s is a bad dump: it isn't signed by Nintendo and has no files. Get a good dump of it.",
+        snprintf(msg, msgn, tr("%s is a bad dump: it isn't signed by Nintendo and has no files. Get a good dump of it."),
                  pack->name);
         return DLC_REFUSE;
     }
@@ -369,11 +370,9 @@ static DlcVerdict judge(const DlcPack *pack, const DlcPack *others, int n, char 
     free(common);
     free(mine);
     if (nmissing) {
-        snprintf(msg, msgn, "%s is a bad dump: it isn't signed by Nintendo and is missing %s%s, which the game needs. "
-                 "It would crash the game. Get a good dump of it.", pack->name, missing, nmissing > 4 ? " (and more)" : "");
+        snprintf(msg, msgn, tr("%s is a bad dump: it isn't signed by Nintendo and is missing %s%s, which the game needs. " "It would crash the game. Get a good dump of it."), pack->name, missing, nmissing > 4 ? tr(" (and more)") : "");
         return DLC_REFUSE;
     }
-    snprintf(msg, msgn, "%s isn't signed by Nintendo, so it may be a rebuilt or fake dump. If the game crashes, "
-             "remove the DLC again.", pack->name);
+    snprintf(msg, msgn, tr("%s isn't signed by Nintendo, so it may be a rebuilt or fake dump. If the game crashes, " "remove the DLC again."), pack->name);
     return DLC_WARN;
 }

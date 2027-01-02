@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 #include "cmpt.h"
+#include "../i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,13 +64,13 @@ static void wr64(uint8_t *p, uint64_t v) {
 const char *cmpt_status_text(int status) {
     switch (status) {
     case CMPT_OK: return "ok";
-    case CMPT_UNKNOWN_PATCHER: return "the system's patcher is a version SeedSwap does not know";
-    case CMPT_BAD_PATCHER: return "the system's patcher file is damaged";
-    case CMPT_NO_MEMORY: return "not enough memory";
-    case CMPT_ENGINE_ERROR: return "the patcher could not be run";
-    case CMPT_PATCHER_FAILED: return "the patcher reported an error";
-    case CMPT_TOO_MANY_CHANGES: return "the patcher changed more than SeedSwap can record";
-    case CMPT_STOPPED: return "stopped before it finished";
+    case CMPT_UNKNOWN_PATCHER: return tr("the system's patcher is a version SeedSwap does not know");
+    case CMPT_BAD_PATCHER: return tr("the system's patcher file is damaged");
+    case CMPT_NO_MEMORY: return tr("not enough memory");
+    case CMPT_ENGINE_ERROR: return tr("the patcher could not be run");
+    case CMPT_PATCHER_FAILED: return tr("the patcher reported an error");
+    case CMPT_TOO_MANY_CHANGES: return tr("the patcher changed more than SeedSwap can record");
+    case CMPT_STOPPED: return tr("stopped before it finished");
     default: return "unknown";
     }
 }
@@ -220,7 +221,7 @@ static int on_svc(A64 *cpu, uint32_t number, void *user) {
             cpu->x[0] = 0;
             return A64_OK;
         }
-        snprintf(run->note, sizeof(run->note), "map of unknown memory 0x%llx+0x%llx", (unsigned long long)remote,
+        snprintf(run->note, sizeof(run->note), tr("map of unknown memory 0x%llx+0x%llx"), (unsigned long long)remote,
                  (unsigned long long)size);
         cpu->x[0] = 0xd401;
         return A64_OK;
@@ -231,7 +232,7 @@ static int on_svc(A64 *cpu, uint32_t number, void *user) {
         cpu->x[0] = 0;
         return A64_OK;
     default:
-        snprintf(run->note, sizeof(run->note), "system call 0x%x", number);
+        snprintf(run->note, sizeof(run->note), tr("system call 0x%x"), number);
         return A64_ERR_SVC;
     }
 }
@@ -446,7 +447,7 @@ int cmpt_run_poked(const uint8_t *patcher_file, size_t patcher_size, uint64_t pr
         collect(cpu, &run, result, 1);
     } else if (rc != A64_HALT) {
         status = CMPT_ENGINE_ERROR;
-        snprintf(result->message, sizeof(result->message), "%s at cmptldr+0x%llx (instruction %08x, address 0x%llx)%s%s",
+        snprintf(result->message, sizeof(result->message), tr("%s at cmptldr+0x%llx (instruction %08x, address 0x%llx)%s%s"),
                  a64_error_text(rc), (unsigned long long)(cpu->fault_pc - CODE_BASE), cpu->fault_instruction,
                  (unsigned long long)cpu->fault_address, run.note[0] ? "; " : "", run.note);
         collect(cpu, &run, result, 1);
@@ -456,7 +457,7 @@ int cmpt_run_poked(const uint8_t *patcher_file, size_t patcher_size, uint64_t pr
         collect(cpu, &run, result, 1);
     } else if (result->patcher_result) {
         status = CMPT_PATCHER_FAILED;
-        snprintf(result->message, sizeof(result->message), "cmptldr returned 0x%x%s%s", result->patcher_result,
+        snprintf(result->message, sizeof(result->message), tr("cmptldr returned 0x%x%s%s"), result->patcher_result,
                  run.note[0] ? "; " : "", run.note);
         collect(cpu, &run, result, 1);
     } else {

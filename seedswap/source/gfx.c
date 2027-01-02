@@ -278,18 +278,22 @@ int gfx_text_wrap(int font, int x, int y, int max_w, int max_lines, Color c, con
     const char *p = s;
     while (p && *p && (max_lines <= 0 || lines < max_lines)) {
         size_t n = 0, last_space = 0;
-        const char *q = p, *cut = NULL;
+        const char *q = p, *cut = NULL, *prev = p;
         while (*q && *q != '\n' && n + 4 < sizeof(line)) {
             uint32_t cp;
             const char *nq = utf8_next(q, &cp);
             memcpy(line + n, q, (size_t)(nq - q));
             line[n + (size_t)(nq - q)] = 0;
             if (gfx_text_width(font, line) > max_w && n > 0) break;
+            prev = q;
             n += (size_t)(nq - q);
             if (cp == ' ') { last_space = n; cut = nq; }
             q = nq;
         }
-        if (*q && *q != '\n' && cut) { n = last_space; q = cut; }
+        if (*q && *q != '\n') {
+            if (cut) { n = last_space; q = cut; }
+            else { n = (size_t)(prev - p); q = prev; }
+        }
         line[n] = 0;
         bool last = max_lines > 0 && lines == max_lines - 1 && *q && *q != '\n';
         if (last) gfx_text_ellipsis(font, x, y + lines * lh, max_w, c, p);

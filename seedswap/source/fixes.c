@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "fixes.h"
+#include "i18n.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -996,7 +997,7 @@ static bool al_find(FixModule *mods, int count, AlPlan *p, NsoImage **sdk_out, F
         }
         if (at < 0 || (at & 3) || (uint64_t)at >= sdk->size[0]) {
             char why[160];
-            snprintf(why, sizeof(why), "the sdk does not have %s", NAMES[i][0]);
+            snprintf(why, sizeof(why), tr("the sdk does not have %s"), NAMES[i][0]);
             return not_placed(r, why);
         }
         *slots[i] = (long)at;
@@ -1085,7 +1086,7 @@ bool fixes_abort_text(const uint8_t *rec, size_t n, uint64_t *tick, char *out, s
     *tick = rd64(rec + 0x30);
     size_t k;
     if (result) k = (size_t)snprintf(out, outn, "error %04u-%04u", 2000 + (result & 0x1FF), (result >> 9) & 0x1FFF);
-    else k = (size_t)snprintf(out, outn, "an abort with no error code");
+    else k = (size_t)snprintf(out, outn, tr("an abort with no error code"));
     if (line && k < outn) k += (size_t)snprintf(out + k, outn - k, " (line %u)", line);
     for (uint32_t i = 0; i < frames && i < AL_FRAMES; i++) {
         uint64_t a = rd64(rec + 0x38 + 8 * i);

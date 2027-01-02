@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "platform.h"
+#include "i18n.h"
 #include "util.h"
 #include "vfs_raw.h"
 
@@ -157,7 +158,7 @@ static int lookup(VfsRoot r, const char *path, int *kind, int *n, int64_t **size
 done:
     if (!ok) {
         free(s);
-        lerr("not enough memory for the parts of %s", path);
+        lerr(tr("not enough memory for the parts of %s"), path);
         return -1;
     }
     if (t == 0 && sizes) *sizes = s;
@@ -343,12 +344,12 @@ VfsFile *vfs_open(VfsRoot r, const char *path, bool write) {
         f->kind = K_PLAIN;
         f->n = 1;
     } else if (lookup(r, path, &f->kind, &f->n, &sizes) != 0) {
-        lerr("open %s: no such file", path);
+        lerr(tr("open %s: no such file"), path);
         free(f);
         return NULL;
     }
     if (!file_room(f, f->n)) {
-        lerr("open %s: not enough memory", path);
+        lerr(tr("open %s: not enough memory"), path);
         free(sizes);
         file_free(f);
         return NULL;
@@ -415,7 +416,7 @@ int vfs_write(VfsFile *f, int64_t off, const void *buf, size_t n) {
                                    : pvfs_rename(f->r, f->path, aside) == 0 && vfs_mkdir(f->r, f->path) == 0 &&
                                          pvfs_rename(f->r, aside, p) == 0;
         if (!moved || !(f->p[0] = pvfs_open(f->r, p, true))) {
-            lerr("%s grew past 4 GB and could not be kept in parts (%s)", f->path, pvfs_last_error());
+            lerr(tr("%s grew past 4 GB and could not be kept in parts (%s)"), f->path, pvfs_last_error());
             if (!raw_file(f->r, f->path, NULL)) {
                 if (kind == K_SIB) {
                     pvfs_rename(f->r, p, f->path);
@@ -442,9 +443,9 @@ int vfs_write(VfsFile *f, int64_t off, const void *buf, size_t n) {
         int64_t cap = f->start[i + 1] - f->start[i];
         if (last && cap < part) cap = part;
         int64_t end = f->start[i] + cap;
-        if (off > f->start[f->n]) { lerr("write past the end of %s", f->path); return -1; }
+        if (off > f->start[f->n]) { lerr(tr("write past the end of %s"), f->path); return -1; }
         if (off >= end) {
-            if (!file_room(f, f->n + 1)) { lerr("%s: not enough memory for another part", f->path); return -1; }
+            if (!file_room(f, f->n + 1)) { lerr(tr("%s: not enough memory for another part"), f->path); return -1; }
             char p[1024];
             part_name(f->kind, f->path, f->n, p, sizeof(p));
             if (pvfs_create(f->r, p, 0) != 0 || !(f->p[f->n] = pvfs_open(f->r, p, true))) return -1;
@@ -504,7 +505,7 @@ static void delete_parts(VfsRoot r, const char *path) {
 int vfs_create(VfsRoot r, const char *path, int64_t size) {
     g_lset = false;
     if (r != VFS_SD || size <= fat32_max()) return pvfs_create(r, path, size);
-    if (vfs_stat(r, path, NULL, NULL) == 0) { lerr("create %s: it exists", path); return -1; }
+    if (vfs_stat(r, path, NULL, NULL) == 0) { lerr(tr("create %s: it exists"), path); return -1; }
     if (pvfs_create(r, path, size) == 0) return 0;
     char first[200];
     snprintf(first, sizeof(first), "%s", pvfs_last_error());
@@ -512,7 +513,7 @@ int vfs_create(VfsRoot r, const char *path, int64_t size) {
     int parts = (int)((size + part - 1) / part);
     const int kind = parts_kind(path);
     if (kind == K_DIR && vfs_mkdir(r, path) != 0) {
-        lerr("create %s (as one file: %s; in parts: %s)", path, first, pvfs_last_error());
+        lerr(tr("create %s (as one file: %s; in parts: %s)"), path, first, pvfs_last_error());
         return -1;
     }
     for (int i = 0; i < parts; i++) {
@@ -520,7 +521,7 @@ int vfs_create(VfsRoot r, const char *path, int64_t size) {
         part_name(kind, path, i, p, sizeof(p));
         int64_t s = i == parts - 1 ? size - (int64_t)i * part : part;
         if (pvfs_create(r, p, s) != 0) {
-            lerr("create %s (as one file: %s; in parts: %s)", path, first, pvfs_last_error());
+            lerr(tr("create %s (as one file: %s; in parts: %s)"), path, first, pvfs_last_error());
             if (kind == K_DIR) pvfs_rmtree(r, path);
             else delete_parts(r, path);
             return -1;
@@ -535,7 +536,7 @@ int vfs_delete(VfsRoot r, const char *path) {
     if (r != VFS_SD) return pvfs_delete(r, path);
     int kind, n;
     int t = lookup(r, path, &kind, &n, NULL);
-    if (t != 0) { lerr("delete %s: no such file", path); return -1; }
+    if (t != 0) { lerr(tr("delete %s: no such file"), path); return -1; }
     int rc = kind == K_DIR ? pvfs_rmtree(r, path) : kind == K_PLAIN ? pvfs_delete(r, path) : 0;
     for (int i = 0; kind >= K_ALT && i < n; i++) {
         char p[1024];
