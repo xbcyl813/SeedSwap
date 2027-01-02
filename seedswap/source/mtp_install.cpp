@@ -539,6 +539,47 @@ MtpJob g_job;
 bool g_running = false;
 constexpr size_t STATUS_FILE_SIZE = 4096;
 
+// Keep the name/size of the most recently completed SD-landing transfer for a
+// short time. Windows MTP issues GetObjectInfo for the ObjectId returned by
+// SendObjectInfo after SendObject completes; by then SeedSwap may already have
+// installed the game and deleted the temporary .nsp, so GetEntryAttributes
+// would return PathNotFound and Windows reports a false "transfer failed".
+struct RecentRecv {
+    Mutex mutex;
+    std::string name;
+    uint64_t size = 0;
+    uint64_t at_ms = 0;
+    bool valid = false;
+
+    void init() { mutexInit(&mutex); }
+
+    void remember(const std::string &n, uint64_t sz) {
+        mutexLock(&mutex);
+        name = n;
+        size = sz;
+        at_ms = plat_ms();
+        valid = true;
+        mutexUnlock(&mutex);
+    }
+
+    void forget() {
+        mutexLock(&mutex);
+        valid = false;
+        name.clear();
+        mutexUnlock(&mutex);
+    }
+
+    bool matches(const std::string &p, uint64_t *sz) {
+        mutexLock(&mutex);
+        bool m = valid && plat_ms() - at_ms < 10000 && p == name;
+        if (m && sz) *sz = size;
+        mutexUnlock(&mutex);
+        return m;
+    }
+};
+
+static RecentRecv g_recent_recv;
+
 struct FileRecv {
     Mutex mutex;
     bool active = false;
@@ -639,6 +680,7 @@ struct FileRecv {
             vfs_delete(VFS_SD, temp);
         }
         if (whole) {
+            g_recent_recv.remember(name, size);
             item.where = where;
             snprintf(item.name, sizeof(item.name), "%s", name.c_str());
             snprintf(last, sizeof(last), "%s\nReceived. It goes on HOME once nothing else is being sent.\n",
@@ -752,7 +794,7 @@ bool ends_nup(const std::string &name) {
 bool streams(const std::string &name, HomeWhere where) { return ends_nup(name) && (where == HOME_NAND || g_sd_express); }
 
 bool current_file(const std::string &p, uint64_t *size) {
-    return g_job.session_file_matches(p, size) || g_recv.matches(p, size);
+    return g_job.session_file_matches(p, size) || g_recv.matches(p, size) || g_recent_recv.matches(p, size);
 }
 
 class InstallProxy final : public haze::FileSystemProxyImpl {
@@ -826,6 +868,7 @@ public:
 
     Result CreateFile(const char *path, s64 size) override {
         std::string p = path_of(path);
+        g_recent_recv.forget();
         if (!nsp_is_dump(p.c_str()) || size <= 0 || p.find('/') != std::string::npos)
             return ams::fs::ResultNotImplemented::Value;
         char err[300];
@@ -996,9 +1039,11 @@ bool mtp_install_start(char *err, size_t errn) {
     if (!inited) {
         g_job.init();
         g_recv.init();
+        g_recent_recv.init();
         mutexInit(&g_queue_mutex);
         inited = true;
     }
+    g_recv.clear_last();
     g_job.enabled = true;
     char in_dir[SS_PATH_MAX + 16];
     snprintf(in_dir, sizeof(in_dir), "%s/usb-in", SS_ROOT);
@@ -1029,6 +1074,7 @@ void mtp_install_stop(void) {
     g_job.cancel();
     haze::Exit();
     g_recv.cancel();
+    g_recv.clear_last();
     haze::log_file_exit();
     g_running = false;
     g_job.reset_locked();
@@ -1062,6 +1108,11 @@ int mtp_install_take(UsbItem *out, int max) {
         mutexUnlock(&g_queue_mutex);
         n = 0;
     }
+    // The "Received. It goes on HOME once nothing else is being sent." notice
+    // belongs to the transfer stage only; once the UI takes the queued items,
+    // clear it so the USB page doesn't keep showing a stale message after the
+    // game has been installed (even after switching tabs).
+    if (n) g_recv.clear_last();
     return n;
 }
 
