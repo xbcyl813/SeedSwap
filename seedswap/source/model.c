@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "model.h"
 
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,12 +133,65 @@ static void builtin_id(const Host *h, char *out, size_t n) {
     else snprintf(out, n, HOST_ID_PREFIX "%s", h->hex);
 }
 
+#define STATE_INI_MAX (1u << 18)   /* read_state and write_state must share this limit */
+#define STATE_EXTRA_MAX 256
+
+static bool state_hex16(const char *s, size_t n) {
+    if (n != 16) return false;
+    for (size_t i = 0; i < n; i++)
+        if (!isxdigit((unsigned char)s[i])) return false;
+    return true;
+}
+
+/* active_id is a 16-hex title ID, "host-<16hex>", or "seedsow". */
+static bool state_active_ok(const char *s) {
+    size_t n = strlen(s);
+    if (!n || n >= 24) return false;
+    if (state_hex16(s, n)) return true;
+    if (!strcmp(s, SEEDSOW_ID)) return true;
+    return n == 5 + 16 && !strncmp(s, HOST_ID_PREFIX, 5) && state_hex16(s + 5, 16);
+}
+
+typedef struct {
+    char *p;
+    size_t len, cap;
+    bool failed;
+} StrBuf;
+
+static bool sb_append(StrBuf *b, const char *s, size_t n) {
+    if (b->len + n + 1 > b->cap) {
+        size_t cap = b->cap ? b->cap : 4096;
+        while (cap < b->len + n + 1) cap *= 2;
+        char *p = realloc(b->p, cap);
+        if (!p) { b->failed = true; return false; }
+        b->p = p;
+        b->cap = cap;
+    }
+    memcpy(b->p + b->len, s, n);
+    b->len += n;
+    b->p[b->len] = 0;
+    return true;
+}
+
+static bool sb_line(StrBuf *b, const char *fmt, ...) {
+    char line[128];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    if (n <= 0 || (size_t)n >= sizeof(line)) { b->failed = true; return false; }
+    return sb_append(b, line, (size_t)n);
+}
+
 static void read_state(Library *L) {
-    char *state = read_text(VFS_SD, STATE_INI, 8192);
+    char *state = read_text(VFS_SD, STATE_INI, STATE_INI_MAX);
+    bool dir = false;
+    if (!state && vfs_stat(VFS_SD, STATE_INI, &dir, NULL) == 0 && !dir)
+        app_log("ERROR state.ini could not be read (too large or I/O error)");
     char v[24], key[32];
     L->host = 0;
     L->host_chosen = false;
-    if (state && ini_get(state, "host", v, sizeof(v)) && strlen(v) == 16) {
+    if (state && ini_get(state, "host", v, sizeof(v)) && state_hex16(v, strlen(v))) {
         int i = hosts_find(&L->hs, strtoull(v, NULL, 16));
         if (i >= 0) { L->host = i; L->host_chosen = true; }
     }
@@ -146,6 +200,7 @@ static void read_state(Library *L) {
         if (h->id == SEEDSOW_TITLE) snprintf(key, sizeof(key), "active");
         else snprintf(key, sizeof(key), "active.%s", h->hex);
         ini_get(state, key, h->active_id, sizeof(h->active_id));
+        if (!state_active_ok(h->active_id)) h->active_id[0] = 0;
     }
     free(state);
     for (int i = 0; !L->host_chosen && i < L->hs.count; i++)
@@ -202,31 +257,96 @@ static void host_undress(const Host *h) {
 }
 
 static bool write_state(const Library *L, uint64_t forget) {
-    char st[1600], when[32], v[24] = "";
-    char *old = read_text(VFS_SD, STATE_INI, 8192);
+    char when[32], v[24] = "";
+    char *old = read_text(VFS_SD, STATE_INI, STATE_INI_MAX);
     plat_now(when, sizeof(when), false);
     int si = hosts_find(&L->hs, SEEDSOW_TITLE);
     if (si < 0 && old) ini_get(old, "active", v, sizeof(v));
-    size_t k = (size_t)snprintf(st, sizeof(st), "active=%s\n", si >= 0 ? L->hs.list[si].active_id : v);
-    for (int i = 0; i < L->hs.count && k < sizeof(st); i++)
-        if (L->hs.list[i].id != SEEDSOW_TITLE && L->hs.list[i].active_id[0])
-            k += (size_t)snprintf(st + k, sizeof(st) - k, "active.%s=%s\n", L->hs.list[i].hex, L->hs.list[i].active_id);
-    for (const char *p = old; p && *p && k < sizeof(st);) {
+
+    StrBuf b = {0};
+    /* Critical fields first: they must survive no matter how many mappings follow. */
+    if (L->host_chosen && !sb_line(&b, "host=%s\n", L->hs.list[L->host].hex)) goto fail;
+    if (!sb_line(&b, "changed=%s\nby=SeedSwap\n", when)) goto fail;
+    if (!sb_line(&b, "active=%s\n", si >= 0 ? L->hs.list[si].active_id : v)) goto fail;
+    for (int i = 0; i < L->hs.count; i++)
+        if (L->hs.list[i].id != SEEDSOW_TITLE && L->hs.list[i].active_id[0] &&
+            !sb_line(&b, "active.%s=%s\n", L->hs.list[i].hex, L->hs.list[i].active_id))
+            goto fail;
+
+    /* Pass through unknown keys (orphan active.*, SeedFusion bid.*, future keys). */
+    int extra = 0;
+    for (const char *p = old; p && *p;) {
         const char *eol = strchr(p, '\n');
         size_t len = eol ? (size_t)(eol - p) : strlen(p);
+        size_t raw = len;
         if (len && p[len - 1] == '\r') len--;
-        char hex[17] = "";
-        if (len > 24 && len < 64 && !strncmp(p, "active.", 7) && p[23] == '=') memcpy(hex, p + 7, 16);
-        char *end = NULL;
-        uint64_t id = hex[0] ? strtoull(hex, &end, 16) : 0;
-        if (id && end == hex + 16 && id != forget && hosts_find(&L->hs, id) < 0)
-            k += (size_t)snprintf(st + k, sizeof(st) - k, "%.*s\n", (int)len, p);
+        const char *eq = memchr(p, '=', len);
+        bool skip = false;
+        if (eq) {
+            size_t kl = (size_t)(eq - p);
+            if ((kl == 4 && !memcmp(p, "host", 4)) ||
+                (kl == 7 && !memcmp(p, "changed", 7)) ||
+                (kl == 2 && !memcmp(p, "by", 2)) ||
+                (kl == 6 && !memcmp(p, "active", 6))) skip = true;
+            else if (kl == 23 && !memcmp(p, "active.", 7)) {
+                char hex[17];
+                memcpy(hex, p + 7, 16);
+                hex[16] = 0;
+                char *end = NULL;
+                uint64_t id = strtoull(hex, &end, 16);
+                if (end == hex + 16) {
+                    if (id == forget || hosts_find(&L->hs, id) >= 0) skip = true;
+                    else {
+                        char val[24];
+                        size_t vl = len - kl - 1;
+                        if (vl >= sizeof(val)) vl = sizeof(val) - 1;
+                        memcpy(val, eq + 1, vl);
+                        val[vl] = 0;
+                        if (!state_active_ok(val)) skip = true;
+                    }
+                }
+            } else if (kl == 20 && !memcmp(p, "bid.", 4)) {
+                char hex[17];
+                memcpy(hex, p + 4, 16);
+                hex[16] = 0;
+                char *end = NULL;
+                uint64_t id = strtoull(hex, &end, 16);
+                if (end == hex + 16 && id == forget) skip = true;
+            }
+        }
+        if (!skip) {
+            if (extra >= STATE_EXTRA_MAX) {
+                app_log("state.ini: dropping extra lines beyond %d", STATE_EXTRA_MAX);
+                break;
+            }
+            extra++;
+            if (!sb_append(&b, p, raw) || (raw && p[raw - 1] != '\n' && !sb_append(&b, "\n", 1)))
+                goto fail;
+        }
         p = eol ? eol + 1 : NULL;
     }
     free(old);
-    if (k < sizeof(st) && L->host_chosen) k += (size_t)snprintf(st + k, sizeof(st) - k, "host=%s\n", L->hs.list[L->host].hex);
-    if (k < sizeof(st)) snprintf(st + k, sizeof(st) - k, "changed=%s\nby=SeedSwap\n", when);
-    return write_text(VFS_SD, STATE_INI, st);
+    old = NULL;
+
+    bool ok = !b.failed && write_text(VFS_SD, STATE_INI, b.p ? b.p : "");
+    if (ok && L->host_chosen) {
+        char *check = read_text(VFS_SD, STATE_INI, STATE_INI_MAX);
+        char hv[24];
+        bool good = check && ini_get(check, "host", hv, sizeof(hv)) &&
+                    !strcmp(hv, L->hs.list[L->host].hex);
+        free(check);
+        if (!good) {
+            app_log("ERROR state.ini: host= did not survive write");
+            ok = false;
+        }
+    }
+    free(b.p);
+    return ok;
+fail:
+    free(old);
+    free(b.p);
+    app_log("ERROR state.ini could not be built");
+    return false;
 }
 
 static char g_clean_deleted[700], g_clean_kept[700];
@@ -658,7 +778,7 @@ void lib_load(Library *L) {
             g->host = hi;
         }
     }
-    if (found) write_state(L, 0);
+    if (found && !write_state(L, 0)) app_log("ERROR state.ini could not be written: %s", vfs_last_error());
     Host *H = &L->hs.list[L->host];
     L->overlay_present = H->overlay_present;
     L->overlay_romfs = H->overlay_romfs;
@@ -1553,7 +1673,10 @@ bool lib_switch(Library *L, int idx, ProgressFn cb, char *err, size_t errn) {
     }
     if (!ok) { fail(err, errn, "move the game files (journal kept)"); return false; }
     snprintf(H->active_id, sizeof(H->active_id), "%s", to->id);
-    write_state(L, 0);
+    if (!write_state(L, 0)) {
+        fail(err, errn, "state.ini could not be written");
+        return false;
+    }
     vfs_delete(VFS_SD, JOURNAL_INI);
     char klfs_note[200] = "";
     if (to->builtin) {
@@ -1721,9 +1844,16 @@ bool lib_link_unknown(Library *L, int idx, int gi, char *err, size_t errn) {
 
 void lib_set_host(Library *L, int host) {
     if (host < 0 || host >= L->hs.count || (host == L->host && L->host_chosen)) return;
+    int prev = L->host;
+    bool prev_chosen = L->host_chosen;
     L->host = host;
     L->host_chosen = true;
-    write_state(L, 0);
+    if (!write_state(L, 0)) {
+        app_log("ERROR state.ini could not be written: %s", vfs_last_error());
+        L->host = prev;
+        L->host_chosen = prev_chosen;
+        return;
+    }
     app_log("showing host %s (%s)", L->hs.list[host].hex, L->hs.list[host].name);
     lib_load(L);
 }
@@ -1852,7 +1982,7 @@ bool lib_host_remove(Library *L, uint64_t id, char *err, size_t errn) {
     app_log("host removed: %s (%s)", L->hs.list[i].hex, L->hs.list[i].name);
     hosts_forget_asked(id);
     lib_load(L);
-    write_state(L, id);
+    if (!write_state(L, id)) app_log("ERROR state.ini could not be written: %s", vfs_last_error());
     return true;
 }
 
