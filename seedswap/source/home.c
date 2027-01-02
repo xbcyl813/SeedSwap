@@ -635,6 +635,10 @@ bool home_kept_icon(uint64_t app, void **jpeg, size_t *n) {
     return false;
 }
 
+void home_icon_cache_set(uint64_t app, const uint8_t *icon, size_t n) {
+    icon_keep(app, false, icon, n);
+}
+
 static bool write_ini(const Job *j, bool complete) {
     size_t cap = 1024 + (size_t)(j->item_count + j->meta_count + j->program_count) * 48 + (size_t)j->console_n * 128;
     char *t = malloc(cap), line[64];

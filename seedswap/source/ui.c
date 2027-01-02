@@ -1340,7 +1340,9 @@ static void home_icons_load(void) {
     if (!U.home_icons) return;
     U.home_icons_cap = U.home_count;
     for (int i = 0; i < U.home_count; i++) {
-        if (game_by_title(U.home_installs[i].app_id) >= 0) continue;
+        int gi = game_by_title(U.home_installs[i].app_id);
+        /* A Library entry without icon.jpg must not hide the HOME icon cache. */
+        if (gi >= 0 && U.lib.games[gi].icon_small.px) continue;
         void *blob = NULL;
         size_t len = 0;
         if (!home_kept_icon(U.home_installs[i].app_id, &blob, &len)) continue;
