@@ -1457,6 +1457,7 @@ services not signed removed: 	已移除未签名的服务：
 set to the host's	设为宿主的
 short read	读取长度不足
 starts with a new save	以新存档启动
+state.ini could not be written	无法写入 state.ini
 state.ini could not be written: %s	无法写入 state.ini：%s
 stopped before it finished	在完成前已停止
 store the outgoing save	存放原有存档
